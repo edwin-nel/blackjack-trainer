@@ -49,6 +49,26 @@
   #feedback.ok strong { color: var(--ok); }
   #feedback.bad strong { color: var(--bad); }
   .actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
+  #peek {
+    width: 100%; min-height: 2.75rem; margin-top: -.5rem; background: transparent; color: var(--ink); border: 1px solid var(--muted);
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; /* a long press must not select, pop a menu or scroll */
+  }
+  #chart {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none; background: var(--felt-dark);
+    display: grid; place-items: start center; padding: max(.5rem, env(safe-area-inset-top)) .5rem 0;
+  }
+  /* Sized from the screen height so all 32 rows of the full chart fit without scrolling. */
+  #chart table { width: min(100%, 24rem); table-layout: fixed; border-collapse: collapse; text-align: center; font-size: min(.85rem, 1.9dvh); line-height: 1.35; }
+  #chart th { font-weight: 600; color: var(--muted); }
+  #chart tr:first-child th:first-child { width: 4.3em; } /* room for "Dealer" and "10,10" */
+  #chart th.sec { text-align: left; color: var(--ink); padding-top: .3em; }
+  #chart td { border: 1px solid var(--felt-dark); font-weight: 700; color: var(--black); }
+  #chart td.H { background: #fca5a5; }
+  #chart td.S { background: #fde047; }
+  #chart td.D { background: #93c5fd; }
+  #chart td.P { background: #86efac; }
+  #chart td.cur { outline: 3px solid #fff; outline-offset: -1px; box-shadow: inset 0 0 0 3px var(--black); }
+  #chart caption { caption-side: bottom; padding-top: .4em; color: var(--muted); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -78,7 +98,9 @@
     <button data-a="P">Split</button>
     <button id="next" hidden>Next hand</button>
   </div>
+  <button id="peek" aria-expanded="false" aria-controls="chart">Hold to see the chart</button>
 </main>
+<div id="chart" hidden></div>
 
 <script>
 'use strict';
@@ -254,12 +276,47 @@ function answer(a) {
   render();
 }
 
+// The chart is built from best(), so it can never disagree with the grading. It shows only what the level teaches.
+function chartHtml() {
+  const canD = st.level >= 2, ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  const here = cur.pair ? `p${cur.pair}` : cur.soft ? `s${cur.total}` : `h${Math.min(17, Math.max(8, cur.total))}`;
+  const used = new Set();
+  let html = `<table><tr><th>Dealer</th>${ups.map(u => `<th scope="col">${u === 11 ? 'A' : u}</th>`).join('')}</tr>`;
+  const section = (title, rows) => {
+    html += `<tr><th class="sec" colspan="11">${title}</th></tr>`;
+    for (const [label, key, t, soft, pair] of rows) html += `<tr><th scope="row">${label}</th>${ups.map(u => {
+      const a = best(t, u, canD, soft, pair);
+      used.add(a);
+      return `<td class="${a}${key === here && u === cur.up ? ' cur' : ''}">${a}</td>`;
+    }).join('')}</tr>`;
+  };
+  const range = (hi, lo, f) => Array.from({ length: hi - lo + 1 }, (_, i) => f(hi - i));
+  section('Your hard total', range(17, 8, t => [t === 17 ? '17+' : t === 8 ? '5–8' : t, `h${t}`, t]));
+  if (st.level >= 3) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
+  if (st.level >= 4) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
+  return `${html}<caption>${'HSDP'.split('').filter(a => used.has(a)).map(a => `${a} = ${NAMES[a]}`).join(' · ')}</caption></table>`;
+}
+
+function peek(on) {
+  const c = $('chart');
+  if (on && c.hidden) c.innerHTML = chartHtml();
+  c.hidden = !on;
+  $('peek').setAttribute('aria-expanded', on);
+}
+$('peek').onpointerdown = () => peek(true);
+for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => peek(false));
+$('peek').oncontextmenu = e => e.preventDefault();
+$('peek').onclick = e => { if (e.detail === 0) peek($('chart').hidden); }; // keyboard and screen readers can't hold, so they toggle
+addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') peek(false); });
+
 for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => answer(b.dataset.a);
 for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => { st.level = +b.dataset.level; save(); deal(); };
 $('next').onclick = deal;
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
+  if (k === 'c') return peek(true); // hold C to see the chart
+  if (e.target.id === 'peek') return; // Space/Enter on the chart button toggle it
   if (cur.done) { if (k === ' ' || k === 'enter') { e.preventDefault(); deal(); } }
   else if (k === 'h' || k === 's' || k === 'd' || k === 'p') answer(k.toUpperCase());
 });

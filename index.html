@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c3a1f">
+<!-- iOS home-screen app: draw the felt under the status bar instead of a white strip -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon.svg">
@@ -15,6 +19,7 @@
     --ok: #bbf7d0; --bad: #fecaca; --btn: #f4f1e8; --btn-ink: #0c3a1f;
   }
   * { box-sizing: border-box; }
+  html { background: var(--felt-dark); }
   body {
     margin: 0; min-height: 100dvh; display: grid; place-items: center;
     background: radial-gradient(circle at 50% 30%, var(--felt), var(--felt-dark));
@@ -32,13 +37,21 @@
   button:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
   button:disabled { opacity: .45; cursor: not-allowed; }
   .levels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; }
-  .levels button { min-height: 2.75rem; font-size: .85rem; padding: 0 .25rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  .levels button { min-height: 2.75rem; font-size: .85rem; padding: 0 .25rem; white-space: nowrap; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   .levels button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
   #progress { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; text-align: center; }
   .row { display: grid; gap: .4rem; justify-items: center; margin-bottom: 1rem; }
   .label { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; }
   .label b { color: var(--ink); font-size: 1.1rem; }
-  .cards { display: flex; gap: .6rem; }
+  .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; min-height: 6.3rem; }
+  #player { gap: .6rem 1.5rem; }
+  .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+  .hand.waiting { opacity: .45; }
+  /* Split hands and long hands use smaller cards so they still fit a phone. */
+  .small .card { width: 3.1rem; height: 4.4rem; font-size: 1.3rem; border-radius: .45rem; }
+  .small, .small .hand { gap: .35rem; }
+  #player.small { gap: .35rem 1.2rem; }
+  .card.back { background: repeating-linear-gradient(45deg, #7f1d1d 0 6px, #991b1b 6px 12px); border: 4px solid var(--card); }
   .card {
     width: 4.5rem; height: 6.3rem; border-radius: .6rem; background: var(--card); color: var(--black);
     display: grid; place-content: center; text-align: center; font-size: 1.9rem; font-weight: 700; line-height: 1.1;
@@ -85,7 +98,7 @@
   </header>
 
   <section aria-label="Table">
-    <div class="row"><span class="label">Dealer shows</span><div id="dealer" class="cards"></div></div>
+    <div class="row"><span class="label" id="dlabel">Dealer shows</span><div id="dealer" class="cards"></div></div>
     <div class="row"><span class="label">You have <b id="total"></b></span><div id="player" class="cards"></div></div>
   </section>
 
@@ -198,6 +211,8 @@ let st = { level: 1, unlocked: 1, hist: { 1: [], 2: [] }, miss: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
+// cur = the hand in play: { up, upCard, hole, dealer, hands: [{ cards, split, done }], i, phase, pending, k, at }
+// phase: 'ask' (waiting for an answer) -> 'fb' (answer graded, Next plays it) -> ... -> 'over' (dealer done, result shown)
 let cur;
 
 function cardHtml(v) {
@@ -205,6 +220,24 @@ function cardHtml(v) {
   const [sym, name] = SUITS[rand(0, 3)];
   return `<div class="card${sym === '♥' || sym === '♦' ? ' red' : ''}" role="img" aria-label="${rank} of ${name}">${rank}<span>${sym}</span></div>`;
 }
+const mk = v => ({ v, html: cardHtml(v) }); // a card keeps its face for the whole hand
+// shortcut: cards come from an endless deck, so every draw has the same odds; add a real shoe if counting is ever taught.
+const drawV = () => { const r = rand(1, 13); return r === 1 ? 11 : Math.min(r, 10); };
+
+function value(cards) {
+  let t = 0, aces = 0;
+  for (const c of cards) { t += c.v === 11 ? 1 : c.v; aces += c.v === 11; }
+  const soft = aces > 0 && t + 10 <= 21;
+  return { total: soft ? t + 10 : t, soft };
+}
+const hand = () => cur.hands[cur.i];
+const canD = h => st.level >= 2 && h.cards.length === 2; // doubling is for two-card hands, including after a split
+// shortcut: a pair made by splitting can't be split again; allow it if resplitting is ever wanted.
+const pairOf = h => st.level >= 4 && h.cards.length === 2 && !h.split && h.cards[0].v === h.cards[1].v ? h.cards[0].v : 0;
+const label = (h, plain) => {
+  const { total, soft } = value(h.cards), p = pairOf(h);
+  return !plain && p ? `a pair of ${p === 11 ? 'aces' : p + 's'}` : (!plain && soft ? 'soft ' : '') + total;
+};
 
 function deal() {
   // Missed hands come back more often; obvious totals come up less.
@@ -229,10 +262,14 @@ function deal() {
     do { a = rand(Math.max(2, total - 10), Math.min(10, total - 2)); } while (a * 2 === total);
     b = total - a;
   }
-  cur = { total, up, soft, pair, k, done: false, at: Date.now() };
-  $('dealer').innerHTML = cardHtml(up);
-  $('player').innerHTML = rand(0, 1) ? cardHtml(a) + cardHtml(b) : cardHtml(b) + cardHtml(a);
-  $('total').textContent = pair ? `a pair of ${pair === 11 ? 'aces' : pair + 's'}` : (soft ? 'soft ' : '') + total;
+  // The dealer has already checked for blackjack, so the hidden card never makes 21.
+  let hole;
+  do { hole = drawV(); } while (hole + up === 21);
+  cur = {
+    up, upCard: mk(up), hole: mk(hole), dealer: null, k,
+    hands: [{ cards: rand(0, 1) ? [mk(a), mk(b)] : [mk(b), mk(a)] }],
+    i: 0, phase: 'ask', at: Date.now(),
+  };
   $('feedback').textContent = '';
   $('feedback').className = '';
   render();
@@ -244,48 +281,123 @@ function render() {
     const lv = +b.dataset.level;
     b.setAttribute('aria-pressed', lv === st.level);
     b.disabled = lv > st.unlocked;
-    b.textContent = (b.disabled ? '🔒 ' : '') + b.dataset.label;
+    b.textContent = b.disabled ? '🔒 ' + b.dataset.label.split(' · ')[1] : b.dataset.label; // locked: no number, so it fits one line
   }
-  $('progress').textContent = (h.length ? `Last ${h.length} hands: ${right} right` : 'No hands played yet')
+  $('progress').textContent = (h.length ? `Last ${h.length} answer${h.length === 1 ? '' : 's'}: ${right} right` : 'No hands played yet')
     + (st.level === st.unlocked && st.level < MAX_LEVEL ? ` · get ${NEED} of ${WINDOW} right to unlock level ${st.level + 1}` : '');
-  for (const b of document.querySelectorAll('[data-a]')) b.hidden = cur.done || st.level < MIN_LEVEL[b.dataset.a];
-  document.querySelector('[data-a=P]').disabled = !cur.pair;
-  $('next').hidden = !cur.done;
+
+  const over = cur.phase === 'over', multi = cur.hands.length > 1;
+  const dealer = cur.dealer || [cur.upCard];
+  $('dlabel').innerHTML = over ? `Dealer has <b>${value(dealer).total}</b>` : 'Dealer shows';
+  $('dealer').innerHTML = dealer.map(c => c.html).join('') + (cur.dealer ? '' : '<div class="card back" role="img" aria-label="face-down card"></div>');
+  $('dealer').classList.toggle('small', dealer.length > 4);
+  $('player').innerHTML = cur.hands.map((x, j) =>
+    `<div class="hand${multi && !over && j !== cur.i ? ' waiting' : ''}">${x.cards.map(c => c.html).join('')}</div>`).join('');
+  $('player').classList.toggle('small', multi || cur.hands.some(x => x.cards.length > 3));
+  $('total').textContent = over ? cur.hands.map(x => label(x, true)).join(' and ')
+    : label(hand()) + (multi ? ` (hand ${cur.i + 1} of ${cur.hands.length})` : '');
+
+  const ask = cur.phase === 'ask';
+  for (const b of document.querySelectorAll('[data-a]')) b.hidden = !ask || st.level < MIN_LEVEL[b.dataset.a];
+  document.querySelector('[data-a=D]').disabled = !canD(hand());
+  document.querySelector('[data-a=P]').disabled = !pairOf(hand());
+  $('next').hidden = ask;
+  $('next').textContent = over ? 'Next hand' : 'Next';
 }
 
 function answer(a) {
+  const h = hand();
   // 300 ms guard: Next sits where the answer buttons are, so a double tap must not answer the new hand.
-  if (cur.done || Date.now() - cur.at < 300 || st.level < MIN_LEVEL[a] || (a === 'P' && !cur.pair)) return;
-  cur.done = true;
-  const canD = st.level >= 2, want = best(cur.total, cur.up, canD, cur.soft, cur.pair), ok = a === want;
-  const h = st.hist[st.level] ||= [];
-  h.push(ok);
-  if (h.length > WINDOW) h.shift();
-  const k = cur.k;
-  const m = Math.max(0, (st.miss[k] || 0) + (ok ? -1 : 1));
-  if (m) st.miss[k] = m; else delete st.miss[k];
+  if (cur.phase !== 'ask' || Date.now() - cur.at < 300 || st.level < MIN_LEVEL[a]
+    || (a === 'P' && !pairOf(h)) || (a === 'D' && !canD(h))) return;
+  const { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h)];
+  const want = best(...args), ok = a === want;
+  const hist = st.hist[st.level] ||= [];
+  hist.push(ok);
+  if (hist.length > WINDOW) hist.shift();
+  if (cur.k) { // only the opening decision feeds "deal my misses more often"
+    const m = Math.max(0, (st.miss[cur.k] || 0) + (ok ? -1 : 1));
+    if (m) st.miss[cur.k] = m; else delete st.miss[cur.k];
+    cur.k = null;
+  }
   let unlocked = '';
-  if (st.level === st.unlocked && st.unlocked < MAX_LEVEL && h.length === WINDOW && h.filter(Boolean).length >= NEED) {
+  if (st.level === st.unlocked && st.unlocked < MAX_LEVEL && hist.length === WINDOW && hist.filter(Boolean).length >= NEED) {
     st.unlocked++;
     unlocked = ` Level ${st.unlocked} is unlocked.`;
   }
   save();
+  cur.phase = 'fb';
+  cur.pending = a; // Next plays what you chose, right or wrong
+  cur.at = Date.now();
   const f = $('feedback');
   f.className = ok ? 'ok' : 'bad';
-  f.innerHTML = `<strong>${ok ? '✓ Correct.' : `✗ ${NAMES[want]} was right.`}</strong> ${why(cur.total, cur.up, canD, cur.soft, cur.pair)}${unlocked}`;
+  f.innerHTML = `<strong>${ok ? '✓ Correct.' : `✗ ${NAMES[want]} was right.`}</strong> ${why(...args)}${unlocked}`;
+  render();
+}
+
+// Plays the answer you gave: deals the next card, moves to the next decision, or lets the dealer finish.
+function next() {
+  if (Date.now() - cur.at < 300) return; // a double tap on an answer must not skip its feedback
+  if (cur.phase === 'over') return deal();
+  if (cur.phase !== 'fb') return;
+  const h = hand(), a = cur.pending;
+  if (a === 'P') {
+    // Each card starts its own hand. Split aces get one card each and stop, as in a casino.
+    cur.hands.splice(cur.i, 1, ...h.cards.map(c => {
+      const cards = [c, mk(drawV())];
+      return { cards, split: true, done: c.v === 11 || value(cards).total === 21 };
+    }));
+  } else {
+    if (a !== 'S') {
+      // Levels 1–2 have not taught soft hands yet, so a hit never turns a low hand soft.
+      let v;
+      do { v = drawV(); } while (st.level < 3 && v === 11 && value(h.cards).total <= 10);
+      h.cards.push(mk(v));
+    }
+    h.done = a !== 'H' || value(h.cards).total >= 21;
+  }
+  const j = cur.hands.findIndex(x => !x.done);
+  if (j < 0) return finish();
+  cur.i = j;
+  cur.phase = 'ask';
+  cur.at = Date.now();
+  $('feedback').textContent = '';
+  $('feedback').className = '';
+  render();
+}
+
+function finish() {
+  const d = [cur.upCard, cur.hole];
+  // Dealer draws to 17 and stands on soft 17; no need to draw if every hand already bust.
+  if (cur.hands.some(x => value(x.cards).total <= 21)) while (value(d).total < 17) d.push(mk(drawV()));
+  cur.dealer = d;
+  cur.phase = 'over';
+  cur.at = Date.now();
+  const dt = value(d).total;
+  $('feedback').className = '';
+  $('feedback').innerHTML = cur.hands.map((x, j) => {
+    const t = value(x.cards).total;
+    return (cur.hands.length > 1 ? `Hand ${j + 1}: ` : '') + (
+      t > 21 ? `You bust with ${t}.`
+      : dt > 21 ? `Dealer busts with ${dt}. You win with ${t}.`
+      : t > dt ? `You win, ${t} against ${dt}.`
+      : t < dt ? `You lose, ${t} against ${dt}.`
+      : `Push at ${t}.`);
+  }).join('<br>');
   render();
 }
 
 // The chart is built from best(), so it can never disagree with the grading. It shows only what the level teaches.
 function chartHtml() {
-  const canD = st.level >= 2, ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-  const here = cur.pair ? `p${cur.pair}` : cur.soft ? `s${cur.total}` : `h${Math.min(17, Math.max(8, cur.total))}`;
+  const live = cur.phase !== 'over', h = hand(), { total, soft } = value(h.cards), p = pairOf(h);
+  const dbl = live ? canD(h) : st.level >= 2, ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  const here = !live ? '' : p ? `p${p}` : soft ? `s${total}` : `h${Math.min(17, Math.max(8, total))}`;
   const used = new Set();
   let html = `<table><tr><th>Dealer</th>${ups.map(u => `<th scope="col">${u === 11 ? 'A' : u}</th>`).join('')}</tr>`;
   const section = (title, rows) => {
     html += `<tr><th class="sec" colspan="11">${title}</th></tr>`;
     for (const [label, key, t, soft, pair] of rows) html += `<tr><th scope="row">${label}</th>${ups.map(u => {
-      const a = best(t, u, canD, soft, pair);
+      const a = best(t, u, dbl, soft, pair);
       used.add(a);
       return `<td class="${a}${key === here && u === cur.up ? ' cur' : ''}">${a}</td>`;
     }).join('')}</tr>`;
@@ -294,7 +406,8 @@ function chartHtml() {
   section('Your hard total', range(17, 8, t => [t === 17 ? '17+' : t === 8 ? '5–8' : t, `h${t}`, t]));
   if (st.level >= 3) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
   if (st.level >= 4) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
-  return `${html}<caption>${'HSDP'.split('').filter(a => used.has(a)).map(a => `${a} = ${NAMES[a]}`).join(' · ')}</caption></table>`;
+  return `${html}<caption>${'HSDP'.split('').filter(a => used.has(a)).map(a => `${a} = ${NAMES[a]}`).join(' · ')}`
+    + `${st.level >= 2 && !dbl ? '<br>No doubling after a hit, so this chart leaves Double out.' : ''}</caption></table>`;
 }
 
 function peek(on) {
@@ -311,13 +424,13 @@ addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') peek(false); }
 
 for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => answer(b.dataset.a);
 for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => { st.level = +b.dataset.level; save(); deal(); };
-$('next').onclick = deal;
+$('next').onclick = next;
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'c') return peek(true); // hold C to see the chart
   if (e.target.id === 'peek') return; // Space/Enter on the chart button toggle it
-  if (cur.done) { if (k === ' ' || k === 'enter') { e.preventDefault(); deal(); } }
+  if (cur.phase !== 'ask') { if (k === ' ' || k === 'enter') { e.preventDefault(); next(); } }
   else if (k === 'h' || k === 's' || k === 'd' || k === 'p') answer(k.toUpperCase());
 });
 

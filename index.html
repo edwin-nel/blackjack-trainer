@@ -78,6 +78,7 @@
   #day { margin: 0; color: var(--ink); min-height: 1.4em; }
   .kind { display: grid; grid-template-columns: 5.5rem 1fr 6.5rem; align-items: center; gap: .5rem; color: var(--ink); }
   .kind span:last-child { text-align: right; color: var(--muted); }
+  #stats-body .lab:last-child { margin-bottom: 0; }
   .kind i { display: block; height: .5rem; border-radius: 0 4px 4px 0; background: var(--muted); }
   #progress b { color: var(--ink); font-size: 1.05rem; }
   #gear { min-height: 0; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; display: grid; place-items: center; background: transparent; color: var(--ink); }
@@ -289,7 +290,6 @@
 <dialog id="stats" aria-labelledby="stats-title">
   <h2 id="stats-title" tabindex="-1" autofocus>Progress</h2>
   <div id="stats-body"></div>
-  <form method="dialog"><button>Done</button></form>
 </dialog>
 
 <script>
@@ -752,6 +752,8 @@ function showStats(sel = dayKey()) {
   for (const b of document.querySelectorAll('[data-day]')) b.onclick = () => showStats(b.dataset.day); // tap a day to read its numbers
 }
 $('progress').onclick = () => { showStats(); $('stats').showModal(); };
+// No Done button: a tap anywhere outside the panel closes it (Escape and the screen-reader dismiss gesture still work).
+$('stats').onclick = e => { const b = $('stats').getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) $('stats').close(); };
 applySettings();
 $('reset').onclick = () => { st.score = 0; save(); render(); };
 addEventListener('keydown', e => {

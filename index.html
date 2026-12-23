@@ -113,12 +113,13 @@
      The feedback and the chart button keep the full width underneath. */
   body[data-btn="right"] main { grid-template: "head head" auto "table ctl" 1fr "fb fb" auto "peek peek" auto / minmax(0, 1fr) 5rem; }
   body[data-btn="left"] main { grid-template: "head head" auto "ctl table" 1fr "fb fb" auto "peek peek" auto / 5rem minmax(0, 1fr); }
-  /* Sized and placed for a thumb: four slots just above the middle of the screen edge, where a thumb reaches without
+  /* Sized and placed for a thumb: four slots around the middle of the screen edge, where a thumb reaches without
      bending when the phone is held in one hand. Every button keeps its own slot on every level, so nothing moves under the thumb. */
   body:not([data-btn="bottom"]) .actions {
-    /* The box runs from the top of the table to the middle of the screen (3.5rem is the top line and its gap),
-       and the buttons sit at its bottom: Stand ends on the halfway line. */
-    align-self: start; min-height: 0; height: min(100%, var(--app-h) / 2 - max(.75rem, env(safe-area-inset-top)) - 3.5rem);
+    /* The middle of the screen is the thumb's resting place, so the halfway line runs between Hit and Stand.
+       The box runs from the top of the table (3.5rem is the top line and its gap) to one button and half a gap
+       below the middle, and the buttons sit at its bottom. */
+    align-self: start; min-height: 0; height: min(100%, var(--app-h) / 2 - max(.75rem, env(safe-area-inset-top)) - 3.5rem + 4.625rem);
     grid-auto-flow: row; grid-template-rows: repeat(4, minmax(0, 4.25rem)); align-content: end; gap: .75rem;
   }
   body:not([data-btn="bottom"]) .actions button { min-height: 0; font-size: 1.05rem; }

@@ -331,6 +331,7 @@ function answer(a) {
   if (cur.phase !== 'ask' || Date.now() - cur.at < 300 || st.level < MIN_LEVEL[a]
     || (a === 'P' && !pairOf(h)) || (a === 'D' && !canD(h))) return;
   const { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h)];
+  cur.last = spot(h); // remembered before the answer is played, so the chart can still mark it after the hand ends
   const want = best(...args), ok = a === want;
   const hist = st.hist[st.level] ||= [];
   hist.push(ok);
@@ -403,11 +404,16 @@ function finish() {
   render();
 }
 
+// Where a hand sits in the chart, and whether doubling is still on offer there.
+const spot = h => {
+  const { total, soft } = value(h.cards), p = pairOf(h);
+  return { here: p ? `p${p}` : soft ? `s${total}` : `h${Math.min(17, Math.max(8, total))}`, dbl: canD(h) };
+};
+
 // The chart is built from best(), so it can never disagree with the grading. It shows only what the level teaches.
 function chartHtml() {
-  const live = cur.phase !== 'over', h = hand(), { total, soft } = value(h.cards), p = pairOf(h);
-  const dbl = live ? canD(h) : st.level >= 2, ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-  const here = !live ? '' : p ? `p${p}` : soft ? `s${total}` : `h${Math.min(17, Math.max(8, total))}`;
+  // Mid-hand the chart marks the decision in front of you; once the hand is over it marks the last one you made.
+  const { here, dbl } = cur.phase === 'over' ? cur.last : spot(hand()), ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   const used = new Set();
   let anyWeak = false;
   let html = `<table><tr><th>Dealer</th>${ups.map(u => `<th scope="col">${u === 11 ? 'A' : u}</th>`).join('')}</tr>`;

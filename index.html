@@ -443,8 +443,8 @@ const RANKS = ['A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'];
 const $ = id => document.getElementById(id);
 const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
-// days: { 'YYYY-MM-DD': [answers, right] } for the last 60 days. kinds: the same pair for hard (h), soft (s) and pair (p) hands, all time.
-let st = { level: 1, hist: {}, miss: {}, score: 0, days: {}, kinds: {} };
+// days: { 'YYYY-MM-DD': [answers, right] } for the last 60 days. kinds: the same pair for hard (h), soft (s) and pair (p) hands, all time. levels: the same pair for each level, all time.
+let st = { level: 1, hist: {}, miss: {}, score: 0, days: {}, kinds: {}, levels: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
 st.set = { btn: 'right', cols: 'asc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
@@ -585,7 +585,7 @@ function answer(a) {
   const want = best(...args), ok = a === want;
   const hist = st.hist[st.level] ||= [];
   hist.push(ok);
-  for (const t of [st.days[dayKey()] ||= [0, 0], st.kinds[pairOf(h) ? 'p' : soft ? 's' : 'h'] ||= [0, 0]]) { t[0]++; t[1] += ok; }
+  for (const t of [st.days[dayKey()] ||= [0, 0], st.kinds[pairOf(h) ? 'p' : soft ? 's' : 'h'] ||= [0, 0], st.levels[st.level] ||= [0, 0]]) { t[0]++; t[1] += ok; }
   for (const old of Object.keys(st.days).sort().slice(0, -60)) delete st.days[old];
   if (hist.length > WINDOW) hist.shift();
   // Learn from every decision whose answer is the same on two cards, so the hand can be dealt again as an opener.
@@ -740,14 +740,15 @@ function showStats(sel = dayKey()) {
   for (let i = today[0] ? 0 : 1; of(dayKey(i))[0]; i++) streak++;
   const nice = k => k === dayKey() ? 'Today' : new Date(k + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   const say = k => of(k)[0] ? `${nice(k)}: ${of(k)[1]} of ${of(k)[0]} right (${pct(of(k))})` : `${nice(k)}: no hands yet`;
+  const line = (name, t = [0, 0]) => `<div class="kind"><span>${name}</span><span><i style="width:${t[0] ? 100 * t[1] / t[0] : 0}%"></i></span><span>${pct(t)}${t[0] ? ` · ${t[0]}` : ''}</span></div>`;
   const days = Array.from({ length: 14 }, (_, i) => dayKey(13 - i));
   $('stats-body').innerHTML = `<div class="tiles"><div><b>${pct(today)}</b>today · ${today[1]} of ${today[0]}</div>`
     + `<div><b>${streak}</b>day${streak === 1 ? '' : 's'} in a row</div><div><b>${pct(all)}</b>all time · ${all[0]} answers</div></div>`
     + `<div class="lab">Right answers a day, last 14 days<div class="bars">${days.map(k =>
       `<button type="button" data-day="${k}" aria-label="${say(k)}" aria-pressed="${k === sel}" style="--h:${of(k)[0] ? 100 * of(k)[1] / of(k)[0] : 0}%"${of(k)[0] ? '' : ' disabled'}></button>`).join('')}</div>`
     + `<div class="ends"><span>${nice(days[0])}</span><span>Today</span></div><p id="day" aria-live="polite">${say(sel)}</p></div>`
-    + `<div class="lab">By hand type, all time${[['h', 'Hard totals'], ['s', 'Soft hands'], ['p', 'Pairs']].map(([k, name]) => { const t = st.kinds[k] || [0, 0];
-      return `<div class="kind"><span>${name}</span><span><i style="width:${t[0] ? 100 * t[1] / t[0] : 0}%"></i></span><span>${pct(t)}${t[0] ? ` · ${t[0]}` : ''}</span></div>`; }).join('')}</div>`;
+    + `<div class="lab">By level, all time${[1, 2, 3, 4].map(l => line(document.querySelector(`[data-level="${l}"]`).textContent, st.levels[l])).join('')}</div>`
+    + `<div class="lab">By hand type, all time${[['h', 'Hard totals'], ['s', 'Soft hands'], ['p', 'Pairs']].map(([k, name]) => line(name, st.kinds[k])).join('')}</div>`;
   for (const b of document.querySelectorAll('[data-day]')) b.onclick = () => showStats(b.dataset.day); // tap a day to read its numbers
 }
 $('progress').onclick = () => { showStats(); $('stats').showModal(); };

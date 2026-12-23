@@ -21,12 +21,13 @@
   * { box-sizing: border-box; }
   html { background: var(--felt-dark); }
   body {
-    margin: 0; min-height: 100dvh; display: grid; place-items: center;
+    margin: 0; min-height: 100dvh; display: grid; justify-items: center;
     background: radial-gradient(circle at 50% 30%, var(--felt), var(--felt-dark));
     color: var(--ink); font: 1rem/1.4 system-ui, sans-serif;
   }
   main {
-    width: 100%; max-width: 26rem; display: grid; gap: 1.25rem;
+    /* Full-height column: levels at the top, cards in the middle, buttons pinned to the bottom by your thumb. */
+    width: 100%; max-width: 26rem; min-height: 100dvh; display: flex; flex-direction: column; gap: 1.25rem;
     padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
   button { touch-action: manipulation; } /* no double-tap zoom on fast answers */
@@ -42,23 +43,30 @@
   header p { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; text-align: center; }
   header p b { color: var(--ink); font-size: 1.05rem; }
   #reset { min-height: 0; padding: .15rem .5rem; margin-left: .25rem; font-size: .8rem; background: transparent; color: var(--muted); border: 1px solid var(--muted); }
-  .row { display: grid; gap: .4rem; justify-items: center; margin-bottom: 1rem; }
+  section { flex: 1; display: grid; align-content: center; gap: 1rem; }
+  .row { display: grid; gap: .4rem; justify-items: center; }
   .label { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; }
   .label b { color: var(--ink); font-size: 1.1rem; }
-  .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; min-height: 6.3rem; }
+  /* --cw is the card width; everything on a card scales from it. It shrinks on short screens so nothing scrolls. */
+  .cards { --cw: clamp(4rem, 11dvh, 5.6rem); display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; min-height: calc(var(--cw) * 1.4); }
   #player { gap: .6rem 1.5rem; }
   .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
   .hand.waiting { opacity: .45; }
   /* Split hands and long hands use smaller cards so they still fit a phone. */
-  .small .card { width: 3.1rem; height: 4.4rem; font-size: 1.3rem; border-radius: .45rem; }
+  .cards.small { --cw: clamp(2.8rem, 7dvh, 3.6rem); }
+  .small .card { border-radius: .45rem; }
   .small, .small .hand { gap: .35rem; }
   #player.small { gap: .35rem 1.2rem; }
   .card.back { background: repeating-linear-gradient(45deg, #7f1d1d 0 6px, #991b1b 6px 12px); border: 4px solid var(--card); }
   .card {
-    width: 4.5rem; height: 6.3rem; border-radius: .6rem; background: var(--card); color: var(--black);
-    display: grid; place-content: center; text-align: center; font-size: 1.9rem; font-weight: 700; line-height: 1.1;
+    width: var(--cw); height: calc(var(--cw) * 1.4); border-radius: .6rem; background: var(--card); color: var(--black);
+    display: grid; place-content: center; position: relative; font-size: calc(var(--cw) * .82); font-weight: 700; line-height: 1;
     box-shadow: 0 4px 10px rgb(0 0 0 / .35);
   }
+  .card.wide { font-size: calc(var(--cw) * .64); letter-spacing: -.06em; } /* "10" is two characters */
+  /* Small suit in two opposite corners, like a real card. */
+  .card i { position: absolute; top: .3rem; left: .35rem; font-style: normal; font-size: calc(var(--cw) * .27); line-height: 1; letter-spacing: 0; }
+  .card i:last-child { top: auto; left: auto; bottom: .3rem; right: .35rem; transform: rotate(180deg); }
   .card.red { color: var(--red); }
   #feedback { margin: 0; min-height: 4.5em; text-align: center; }
   #feedback.ok strong { color: var(--ok); }
@@ -220,7 +228,8 @@ let cur;
 function cardHtml(v) {
   const rank = v === 11 ? 'A' : v === 10 ? ['10', 'J', 'Q', 'K'][rand(0, 3)] : v;
   const [sym, name] = SUITS[rand(0, 3)];
-  return `<div class="card${sym === '♥' || sym === '♦' ? ' red' : ''}" role="img" aria-label="${rank} of ${name}">${rank}<span>${sym}</span></div>`;
+  const suit = `<i>${sym}\uFE0E</i>`; // FE0E keeps iOS from drawing the suit as an emoji
+  return `<div class="card${sym === '♥' || sym === '♦' ? ' red' : ''}${rank === '10' ? ' wide' : ''}" role="img" aria-label="${rank} of ${name}">${suit}${rank}${suit}</div>`;
 }
 const mk = v => ({ v, html: cardHtml(v) }); // a card keeps its face for the whole hand
 // shortcut: cards come from an endless deck, so every draw has the same odds; add a real shoe if counting is ever taught.
@@ -288,7 +297,7 @@ function render() {
   const dealer = cur.dealer || [cur.upCard];
   $('dlabel').innerHTML = over ? `Dealer has <b>${value(dealer).total}</b>` : 'Dealer shows';
   $('dealer').innerHTML = dealer.map(c => c.html).join('') + (cur.dealer ? '' : '<div class="card back" role="img" aria-label="face-down card"></div>');
-  $('dealer').classList.toggle('small', dealer.length > 4);
+  $('dealer').classList.toggle('small', dealer.length > 3);
   $('player').innerHTML = cur.hands.map((x, j) =>
     `<div class="hand${multi && !over && j !== cur.i ? ' waiting' : ''}">${x.cards.map(c => c.html).join('')}</div>`).join('');
   $('player').classList.toggle('small', multi || cur.hands.some(x => x.cards.length > 3));

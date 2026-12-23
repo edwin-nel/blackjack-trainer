@@ -62,7 +62,23 @@
   .levels button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
   header { grid-area: head; }
   .top { display: flex; align-items: center; justify-content: space-between; }
-  #progress { margin: 0; color: var(--muted); font-size: .9rem; }
+  /* The top line is a button: it opens the progress panel. */
+  #progress { margin: 0; padding: 0; min-height: 2.75rem; background: transparent; font-weight: 400; text-align: left; color: var(--muted); font-size: .9rem; }
+  /* Progress panel: three headline numbers, one bar a day, one bar a hand type. Bars are one colour because they are one measure. */
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: 1rem; color: var(--muted); font-size: .75rem; }
+  .tiles b { display: block; color: var(--ink); font-size: 1.5rem; line-height: 1.3; }
+  .bars { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 5rem; margin-top: 1.1rem; border-top: 1px dashed rgb(183 201 188 / .4); border-bottom: 1px solid var(--muted); }
+  .bars::before { content: '100%'; position: absolute; right: 0; bottom: 100%; font-size: .7rem; }
+  /* Each day's button is the full height, so a short bar is still easy to tap; the bar itself is drawn inside it. */
+  dialog .bars button { min-height: 0; height: 100%; padding: 0; background: transparent; border-radius: 0; display: grid; align-items: end; }
+  .bars button::after { content: ''; height: max(var(--h), 2px); border-radius: 4px 4px 0 0; background: var(--muted); }
+  .bars button:disabled::after { height: 0; }
+  .bars button[aria-pressed="true"]::after { background: var(--ink); }
+  .ends { display: flex; justify-content: space-between; font-size: .75rem; }
+  #day { margin: 0; color: var(--ink); min-height: 1.4em; }
+  .kind { display: grid; grid-template-columns: 5.5rem 1fr 6.5rem; align-items: center; gap: .5rem; color: var(--ink); }
+  .kind span:last-child { text-align: right; color: var(--muted); }
+  .kind i { display: block; height: .5rem; border-radius: 0 4px 4px 0; background: var(--muted); }
   #progress b { color: var(--ink); font-size: 1.05rem; }
   #gear { min-height: 0; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; display: grid; place-items: center; background: transparent; color: var(--ink); }
   /* The table measures itself (container-type: size), so its cards can be sized from the room it really has.
@@ -180,7 +196,7 @@
 <body>
 <main>
   <header>
-    <div class="top"><p id="progress"></p><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
+    <div class="top"><button id="progress" aria-haspopup="dialog"></button><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
   </header>
 
   <section aria-label="Table">
@@ -267,6 +283,12 @@
     </select>
   </label>
   <button id="reset" type="button"></button>
+  <form method="dialog"><button>Done</button></form>
+</dialog>
+
+<dialog id="stats" aria-labelledby="stats-title">
+  <h2 id="stats-title" tabindex="-1" autofocus>Progress</h2>
+  <div id="stats-body"></div>
   <form method="dialog"><button>Done</button></form>
 </dialog>
 
@@ -421,7 +443,8 @@ const RANKS = ['A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'];
 const $ = id => document.getElementById(id);
 const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
-let st = { level: 1, hist: {}, miss: {}, score: 0 };
+// days: { 'YYYY-MM-DD': [answers, right] } for the last 60 days. kinds: the same pair for hard (h), soft (s) and pair (p) hands, all time.
+let st = { level: 1, hist: {}, miss: {}, score: 0, days: {}, kinds: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
 st.set = { btn: 'right', cols: 'asc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
@@ -528,7 +551,7 @@ function render() {
   for (const b of document.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', +b.dataset.level === st.level);
   // The level buttons live in Settings, so the top line says which level you are on.
   const name = document.querySelector(`[data-level="${st.level}"]`).textContent;
-  $('progress').innerHTML = `${name} · Score <b>${signed(st.score)}</b>` + (h.length ? ` · ${right} of last ${h.length} right` : '');
+  $('progress').innerHTML = `${name} · Score <b>${signed(st.score)}</b>` + (h.length ? ` · ${right} of last ${h.length} right` : '') + ' ›';
 
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
   const dealer = cur.dealer || [cur.upCard];
@@ -562,6 +585,8 @@ function answer(a) {
   const want = best(...args), ok = a === want;
   const hist = st.hist[st.level] ||= [];
   hist.push(ok);
+  for (const t of [st.days[dayKey()] ||= [0, 0], st.kinds[pairOf(h) ? 'p' : soft ? 's' : 'h'] ||= [0, 0]]) { t[0]++; t[1] += ok; }
+  for (const old of Object.keys(st.days).sort().slice(0, -60)) delete st.days[old];
   if (hist.length > WINDOW) hist.shift();
   // Learn from every decision whose answer is the same on two cards, so the hand can be dealt again as an opener.
   // (After a hit you can't double, so "hit 11" there teaches nothing about the two-card 11.)
@@ -703,10 +728,33 @@ function applySettings() {
 }
 for (const el of document.querySelectorAll('[data-set]')) el.onchange = () => { st.set[el.dataset.set] = el.value; save(); applySettings(); render(); };
 $('gear').onclick = () => $('settings').showModal();
+
+// Progress panel. Days are the phone's local calendar days.
+const dayKey = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return d.toLocaleDateString('en-CA'); }; // en-CA prints YYYY-MM-DD
+const pct = ([n, right]) => n ? Math.round(100 * right / n) + '%' : '–';
+function showStats(sel = dayKey()) {
+  const of = k => st.days[k] || [0, 0], today = of(dayKey());
+  const all = Object.values(st.kinds).reduce((a, k) => [a[0] + k[0], a[1] + k[1]], [0, 0]);
+  // Days in a row with at least one answer, ending today, or yesterday if today hasn't started yet.
+  let streak = 0;
+  for (let i = today[0] ? 0 : 1; of(dayKey(i))[0]; i++) streak++;
+  const nice = k => k === dayKey() ? 'Today' : new Date(k + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const say = k => of(k)[0] ? `${nice(k)}: ${of(k)[1]} of ${of(k)[0]} right (${pct(of(k))})` : `${nice(k)}: no hands yet`;
+  const days = Array.from({ length: 14 }, (_, i) => dayKey(13 - i));
+  $('stats-body').innerHTML = `<div class="tiles"><div><b>${pct(today)}</b>today · ${today[1]} of ${today[0]}</div>`
+    + `<div><b>${streak}</b>day${streak === 1 ? '' : 's'} in a row</div><div><b>${pct(all)}</b>all time · ${all[0]} answers</div></div>`
+    + `<div class="lab">Right answers a day, last 14 days<div class="bars">${days.map(k =>
+      `<button type="button" data-day="${k}" aria-label="${say(k)}" aria-pressed="${k === sel}" style="--h:${of(k)[0] ? 100 * of(k)[1] / of(k)[0] : 0}%"${of(k)[0] ? '' : ' disabled'}></button>`).join('')}</div>`
+    + `<div class="ends"><span>${nice(days[0])}</span><span>Today</span></div><p id="day" aria-live="polite">${say(sel)}</p></div>`
+    + `<div class="lab">By hand type, all time${[['h', 'Hard totals'], ['s', 'Soft hands'], ['p', 'Pairs']].map(([k, name]) => { const t = st.kinds[k] || [0, 0];
+      return `<div class="kind"><span>${name}</span><span><i style="width:${t[0] ? 100 * t[1] / t[0] : 0}%"></i></span><span>${pct(t)}${t[0] ? ` · ${t[0]}` : ''}</span></div>`; }).join('')}</div>`;
+  for (const b of document.querySelectorAll('[data-day]')) b.onclick = () => showStats(b.dataset.day); // tap a day to read its numbers
+}
+$('progress').onclick = () => { showStats(); $('stats').showModal(); };
 applySettings();
 $('reset').onclick = () => { st.score = 0; save(); render(); };
 addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || $('settings').open) return; // no answering behind the settings panel
+  if (e.metaKey || e.ctrlKey || e.altKey || $('settings').open || $('stats').open) return; // no answering behind the settings panel
   const k = e.key.toLowerCase();
   if (k === 'c') return peek(true); // hold C to see the chart
   if (e.target.id === 'peek') return; // Space/Enter on the chart button toggle it

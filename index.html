@@ -41,9 +41,10 @@
   .levels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; }
   .levels button { min-height: 2.75rem; font-size: .85rem; padding: 0 .25rem; white-space: nowrap; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   .levels button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
-  header p { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; text-align: center; }
-  header p b { color: var(--ink); font-size: 1.05rem; }
-  #reset { min-height: 0; padding: .15rem .5rem; margin-left: .25rem; font-size: .8rem; background: transparent; color: var(--muted); border: 1px solid var(--muted); }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  #progress { margin: 0; color: var(--muted); font-size: .9rem; }
+  #progress b { color: var(--ink); font-size: 1.05rem; }
+  #gear { min-height: 0; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; display: grid; place-items: center; background: transparent; color: var(--ink); }
   section { flex: 1; display: grid; align-content: center; gap: 1rem; }
   .row { display: grid; gap: .4rem; justify-items: center; }
   .label { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; }
@@ -74,18 +75,50 @@
   #feedback.ok strong { color: var(--ok); }
   #feedback.bad strong { color: var(--bad); }
   .actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
+  #controls { display: grid; gap: .75rem; }
+  /* Setting "buttons down the side": the buttons become a column beside the cards, at the bottom corner by your thumb. */
+  header { grid-area: head; } section { grid-area: table; } #feedback { grid-area: fb; } #controls { grid-area: ctl; }
+  body:not([data-btn="bottom"]) main { display: grid; grid-template-rows: auto 1fr auto auto; column-gap: .75rem; }
+  body[data-btn="right"] main { grid-template-columns: 1fr 5rem; grid-template-areas: "head head" "table ctl" "fb ctl" "peek peek"; }
+  body[data-btn="left"] main { grid-template-columns: 5rem 1fr; grid-template-areas: "head head" "ctl table" "ctl fb" "peek peek"; }
+  /* Only the answer buttons go down the side; the chart button stays full width along the bottom. */
+  body:not([data-btn="bottom"]) #controls { display: contents; }
+  body:not([data-btn="bottom"]) #peek { grid-area: peek; }
+  /* Sized and ordered for a thumb: big targets, well apart. The stack sits at mid-height on the screen edge,
+     where a thumb rests when the phone is held in one hand, with Hit and Stand lowest and Double and Split above. */
+  body:not([data-btn="bottom"]) .actions {
+    grid-area: ctl; align-self: center; grid-auto-flow: row; gap: .75rem;
+    /* Always four buttons tall and filled from the bottom, so Hit and Stand stay put on every level. */
+    min-height: calc(4 * 4.25rem + 3 * .75rem); align-content: end;
+  }
+  body:not([data-btn="bottom"]) .actions button { min-height: 4.25rem; font-size: 1.05rem; }
+  body:not([data-btn="bottom"]) [data-a=D] { order: -1; }
+  body:not([data-btn="bottom"]) [data-a=P] { order: -2; }
+  /* Less width beside the button column, so cards also scale from the screen width: three must still fit across. */
+  body:not([data-btn="bottom"]) .cards { --cw: clamp(3.2rem, min(11dvh, 20vw), 4.9rem); }
+  body:not([data-btn="bottom"]) .cards.small { --cw: clamp(2.6rem, min(7dvh, 12vw), 3.4rem); }
+  dialog {
+    width: min(22rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--muted); border-radius: 1rem;
+    background: var(--felt-dark); color: var(--ink);
+  }
+  dialog::backdrop { background: rgb(0 0 0 / .6); }
+  dialog h2 { margin: 0 0 1rem; font-size: 1.2rem; }
+  dialog label, dialog .lab { display: grid; gap: .35rem; margin-bottom: 1rem; color: var(--muted); font-size: .9rem; }
+  dialog select { font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
+  dialog form button { width: 100%; }
+  #reset { width: 100%; min-height: 2.75rem; margin-bottom: .75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   #peek {
-    width: 100%; min-height: 2.75rem; margin-top: -.5rem; background: transparent; color: var(--ink); border: 1px solid var(--muted);
+    width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted);
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; /* a long press must not select, pop a menu or scroll */
   }
   #chart {
     position: fixed; inset: 0; z-index: 1; pointer-events: none; background: var(--felt-dark);
     display: grid; place-items: start center; padding: max(.5rem, env(safe-area-inset-top)) .5rem 0;
   }
-  /* Sized from the screen height so all 32 rows of the full chart fit without scrolling. */
-  #chart table { width: min(100%, 24rem); table-layout: fixed; border-collapse: collapse; text-align: center; font-size: min(.85rem, 1.9dvh); line-height: 1.35; }
+  /* Sized from the screen height so all 34 rows of the full chart fit without scrolling. */
+  #chart table { width: min(100%, 24rem); table-layout: fixed; border-collapse: collapse; text-align: center; font-size: min(.85rem, calc((100dvh - 8rem) / 50)); line-height: 1.35; }
   #chart th { font-weight: 600; color: var(--muted); }
-  #chart tr:first-child th:first-child { width: 4.3em; } /* room for "Dealer" and "10,10" */
+  #chart col.first { width: 4.3em; } /* room for "Dealer" and "10,10" */
   #chart th.sec { text-align: left; color: var(--ink); padding-top: .3em; }
   #chart td { border: 1px solid var(--felt-dark); font-weight: 700; color: var(--black); }
   #chart td.H { background: #fca5a5; }
@@ -101,13 +134,7 @@
 <body>
 <main>
   <header>
-    <div class="levels" role="group" aria-label="Level">
-      <button data-level="1">1 · Basics</button>
-      <button data-level="2">2 · Double</button>
-      <button data-level="3">3 · Soft</button>
-      <button data-level="4">4 · Pairs</button>
-    </div>
-    <p><span id="progress"></span> <button id="reset">Reset</button></p>
+    <div class="top"><p id="progress"></p><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
   </header>
 
   <section aria-label="Table">
@@ -117,6 +144,7 @@
 
   <p id="feedback" aria-live="polite"></p>
 
+  <div id="controls">
   <div class="actions">
     <button data-a="H">Hit</button>
     <button data-a="S">Stand</button>
@@ -125,8 +153,41 @@
     <button id="next" hidden>New hand</button>
   </div>
   <button id="peek" aria-expanded="false" aria-controls="chart">Hold to see the chart</button>
+  </div>
 </main>
 <div id="chart" hidden></div>
+<dialog id="settings" aria-labelledby="set-title">
+  <h2 id="set-title">Settings</h2>
+  <div class="lab">Level
+    <div class="levels" role="group" aria-label="Level">
+      <button data-level="1">Basics</button>
+      <button data-level="2">Double</button>
+      <button data-level="3">Soft</button>
+      <button data-level="4">Pairs</button>
+    </div>
+  </div>
+  <label>Answer buttons
+    <select data-set="btn">
+      <option value="bottom">Along the bottom</option>
+      <option value="left">Down the left side</option>
+      <option value="right">Down the right side</option>
+    </select>
+  </label>
+  <label>Chart: dealer's card, left to right
+    <select data-set="cols">
+      <option value="asc">Lowest first (2 to A)</option>
+      <option value="desc">Highest first (A to 2)</option>
+    </select>
+  </label>
+  <label>Chart: your hand, top to bottom
+    <select data-set="rows">
+      <option value="desc">Highest first</option>
+      <option value="asc">Lowest first</option>
+    </select>
+  </label>
+  <button id="reset" type="button"></button>
+  <form method="dialog"><button>Done</button></form>
+</dialog>
 
 <script>
 'use strict';
@@ -222,6 +283,7 @@ const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
 let st = { level: 1, hist: {}, miss: {}, score: 0 };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
+st.set = { btn: 'bottom', cols: 'asc', rows: 'desc', ...st.set }; // settings, with defaults for anything not saved yet
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 // cur = the hand in play: { up, upCard, hole, dealer, hands: [{ cards, split, doubled, done }], i, phase, k, at }
@@ -302,8 +364,9 @@ function deal() {
 function render() {
   const h = st.hist[st.level] ||= [], right = h.filter(Boolean).length;
   for (const b of document.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', +b.dataset.level === st.level);
-  $('progress').innerHTML = `Score <b>${signed(st.score)}</b> · `
-    + (h.length ? `last ${h.length} answer${h.length === 1 ? '' : 's'}: ${right} right` : 'no answers yet');
+  // The level buttons live in Settings, so the top line says which level you are on.
+  const name = document.querySelector(`[data-level="${st.level}"]`).textContent;
+  $('progress').innerHTML = `${name} · Score <b>${signed(st.score)}</b>` + (h.length ? ` · ${right} of last ${h.length} right` : '');
 
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
   const dealer = cur.dealer || [cur.upCard];
@@ -322,6 +385,7 @@ function render() {
   document.querySelector('[data-a=P]').disabled = !pairOf(hand());
   $('next').hidden = ask;
   const n = weakSpots().length;
+  $('reset').textContent = `Reset score (now ${signed(st.score)})`; // shows the result of pressing it
   $('peek').textContent = 'Hold to see the chart' + (n ? ` · ${n} weak spot${n === 1 ? '' : 's'}` : '');
 }
 
@@ -414,11 +478,14 @@ const spot = h => {
 function chartHtml() {
   // Mid-hand the chart marks the decision in front of you; once the hand is over it marks the last one you made.
   const { here, dbl } = cur.phase === 'over' ? cur.last : spot(hand()), ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  if (st.set.cols === 'desc') ups.reverse();
   const used = new Set();
   let anyWeak = false;
-  let html = `<table><tr><th>Dealer</th>${ups.map(u => `<th scope="col">${u === 11 ? 'A' : u}</th>`).join('')}</tr>`;
+  // Each section is: its title, then the dealer's cards, then the hands.
+  const dealerRow = `<tr><th>Dealer</th>${ups.map(u => `<th scope="col">${u === 11 ? 'A' : u}</th>`).join('')}</tr>`;
+  let html = `<table><colgroup><col class="first"></colgroup>`;
   const section = (title, rows) => {
-    html += `<tr><th class="sec" colspan="11">${title}</th></tr>`;
+    html += `<tr><th class="sec" colspan="11">${title}</th></tr>${dealerRow}`;
     for (const [label, key, t, soft, pair] of rows) html += `<tr><th scope="row">${label}</th>${ups.map(u => {
       const a = best(t, u, dbl, soft, pair);
       used.add(a);
@@ -428,7 +495,7 @@ function chartHtml() {
       return `<td class="${a}${weak ? ' weak' : ''}${key === here && u === cur.up ? ' cur' : ''}">${a}</td>`;
     }).join('')}</tr>`;
   };
-  const range = (hi, lo, f) => Array.from({ length: hi - lo + 1 }, (_, i) => f(hi - i));
+  const range = (hi, lo, f) => Array.from({ length: hi - lo + 1 }, (_, i) => f(st.set.rows === 'asc' ? lo + i : hi - i));
   section('Your hard total', range(17, 8, t => [t === 17 ? '17+' : t === 8 ? '5–8' : t, `h${t}`, t]));
   if (st.level >= 3) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
   if (st.level >= 4) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
@@ -452,9 +519,16 @@ addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') peek(false); }
 for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => answer(b.dataset.a);
 for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => { st.level = +b.dataset.level; save(); deal(); };
 $('next').onclick = next;
+function applySettings() {
+  document.body.dataset.btn = st.set.btn;
+  for (const el of document.querySelectorAll('[data-set]')) el.value = st.set[el.dataset.set];
+}
+for (const el of document.querySelectorAll('[data-set]')) el.onchange = () => { st.set[el.dataset.set] = el.value; save(); applySettings(); render(); };
+$('gear').onclick = () => $('settings').showModal();
+applySettings();
 $('reset').onclick = () => { st.score = 0; save(); render(); };
 addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || $('settings').open) return; // no answering behind the settings panel
   const k = e.key.toLowerCase();
   if (k === 'c') return peek(true); // hold C to see the chart
   if (e.target.id === 'peek') return; // Space/Enter on the chart button toggle it

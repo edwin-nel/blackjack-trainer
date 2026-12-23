@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c3a1f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg">
+<title>Blackjack Trainer</title>
+<style>
+  :root {
+    --felt: #14532d; --felt-dark: #0c3a1f; --ink: #f4f1e8; --muted: #b7c9bc;
+    --card: #fffdf7; --black: #1b1b1b; --red: #c0262d;
+    --ok: #bbf7d0; --bad: #fecaca; --btn: #f4f1e8; --btn-ink: #0c3a1f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 30%, var(--felt), var(--felt-dark));
+    color: var(--ink); font: 1rem/1.4 system-ui, sans-serif;
+  }
+  main {
+    width: 100%; max-width: 26rem; display: grid; gap: 1.25rem;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  }
+  button { touch-action: manipulation; } /* no double-tap zoom on fast answers */
+  button {
+    font: inherit; font-weight: 600; border: 0; border-radius: .75rem; cursor: pointer;
+    min-height: 3.5rem; background: var(--btn); color: var(--btn-ink);
+  }
+  button:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .levels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; }
+  .levels button { min-height: 2.75rem; font-size: .85rem; padding: 0 .25rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  .levels button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+  #progress { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; text-align: center; }
+  .row { display: grid; gap: .4rem; justify-items: center; margin-bottom: 1rem; }
+  .label { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; }
+  .label b { color: var(--ink); font-size: 1.1rem; }
+  .cards { display: flex; gap: .6rem; }
+  .card {
+    width: 4.5rem; height: 6.3rem; border-radius: .6rem; background: var(--card); color: var(--black);
+    display: grid; place-content: center; text-align: center; font-size: 1.9rem; font-weight: 700; line-height: 1.1;
+    box-shadow: 0 4px 10px rgb(0 0 0 / .35);
+  }
+  .card.red { color: var(--red); }
+  #feedback { margin: 0; min-height: 4.5em; text-align: center; }
+  #feedback.ok strong { color: var(--ok); }
+  #feedback.bad strong { color: var(--bad); }
+  .actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="levels" role="group" aria-label="Level">
+      <button data-level="1" data-label="1 · Basics"></button>
+      <button data-level="2" data-label="2 · Double"></button>
+      <button data-level="3" data-label="3 · Soft"></button>
+      <button data-level="4" data-label="4 · Pairs"></button>
+    </div>
+    <p id="progress"></p>
+  </header>
+
+  <section aria-label="Table">
+    <div class="row"><span class="label">Dealer shows</span><div id="dealer" class="cards"></div></div>
+    <div class="row"><span class="label">You have <b id="total"></b></span><div id="player" class="cards"></div></div>
+  </section>
+
+  <p id="feedback" aria-live="polite"></p>
+
+  <div class="actions">
+    <button data-a="H">Hit</button>
+    <button data-a="S">Stand</button>
+    <button data-a="D">Double</button>
+    <button data-a="P">Split</button>
+    <button id="next" hidden>Next hand</button>
+  </div>
+</main>
+
+<script>
+'use strict';
+// Rules assumed: 4–8 decks, dealer stands on soft 17.
+// Levels 1–2 deal hard two-card hands only (no aces, no pairs), so nothing has to be unlearned later.
+// Level 3 adds soft hands (ace + 2..9). Level 4 adds pairs and Split.
+
+// up = dealer upcard value, 2..11 (11 = ace). Returns 'H' | 'S' | 'D'.
+// v = value of each card in the pair (11 = ace). Assumes double after split is allowed.
+function split(v, up) {
+  return v === 11 || v === 8 ? true
+    : v === 9 ? up <= 9 && up !== 7
+    : v === 7 ? up <= 7
+    : v === 6 ? up <= 6
+    : v === 4 ? up === 5 || up === 6
+    : v <= 3 ? up <= 7
+    : false; // 10s and 5s
+}
+
+// pair = value of each card when splitting is on offer, else falsy. Returns 'H' | 'S' | 'D' | 'P'.
+function best(total, up, canDouble, soft, pair) {
+  if (pair && split(pair, up)) return 'P';
+  if (soft) {
+    if (total >= 19) return 'S';
+    const lo = total === 18 || total === 17 ? 3 : total >= 15 ? 4 : 5; // double against lo..6
+    if (up >= lo && up <= 6) return canDouble ? 'D' : total === 18 ? 'S' : 'H';
+    return total === 18 && up <= 8 ? 'S' : 'H';
+  }
+  if (total >= 17) return 'S';
+  if (total >= 13) return up <= 6 ? 'S' : 'H';
+  if (total === 12) return up >= 4 && up <= 6 ? 'S' : 'H';
+  const dbl = total === 11 ? up <= 10 : total === 10 ? up <= 9 : total === 9 && up >= 3 && up <= 6;
+  return dbl && canDouble ? 'D' : 'H';
+}
+
+function why(total, up, canDouble, soft, pair) {
+  const n = up === 11 ? 'ace' : up;
+  if (pair) {
+    const rest = why(total, up, canDouble); // the reason for playing it as a plain hard total
+    if (pair === 11) return `Two aces together are a poor 12, but each one is a great start on its own. Always split aces.`;
+    if (pair === 8) return `16 is the worst hand in blackjack, and two hands starting with 8 are much better. Always split 8s.`;
+    if (pair === 10) return `20 is nearly unbeatable. Never split tens.`;
+    if (pair === 5) return `Never split 5s, because 10 is a great starting total. ${rest}`;
+    if (split(pair, up)) return pair === 9
+      ? `Against the dealer's ${n}, two hands starting with 9 win more than standing on 18.`
+      : `${up === 7 ? `Even against the dealer's 7` : `The dealer's ${n} is weak, so`} two hands starting with ${pair} beat one poor ${total}.`;
+    if (pair === 9) return up === 7
+      ? `The dealer's 7 probably makes 17, and your 18 already beats that. Stand.`
+      : `Splitting would put more money up against a strong ${n}. Stand on 18.`;
+    if (pair === 4) return `8 is a better start than two hands of 4 unless the dealer shows a 5 or 6. ${rest}`;
+    return `The dealer's ${n} is too strong to split against. ${rest}`;
+  }
+  const a = best(total, up, canDouble, soft);
+  if (soft) {
+    if (a === 'D') return `The dealer's ${n} is weak and a soft hand can't bust on one card, so double your bet.`;
+    if (a === 'S') return total >= 19
+      ? `Soft ${total} is already a strong hand. Leave it alone.`
+      : `Against the dealer's ${n}, 18 holds up on its own.`;
+    if (total === 18) return `18 loses to the dealer's likely 19 or better, and a soft hand can't bust on one card. Try to improve it.`;
+    return `Soft ${total} can't bust on one card and is too weak to stand on.`
+      + (canDouble ? ` The dealer's ${n} isn't weak enough to double against, so just hit.` : '');
+  }
+  if (a === 'D') return `With ${total} against the dealer's ${n} you are the favourite, so double your bet and take one card.`;
+  if (a === 'S') return total >= 17
+    ? `${total} is too likely to bust if you take a card.`
+    : `The dealer's ${n} is a weak card that often busts. Don't risk busting first.`;
+  if (total <= 11) return total <= 8 || !canDouble
+    ? `You can't bust on ${total}, so always take a card.`
+    : `You can't bust, but ${total} isn't strong enough to double against the dealer's ${n}.`;
+  if (total === 12 && up <= 3) return `12 against a 2 or 3 is the exception: the dealer busts less often, and only a ten-value card busts you.`;
+  return `The dealer's ${n} probably makes 17 or better, so ${total} loses unless you improve it.`;
+}
+
+for (const [t, u, c, want, soft, pair] of [
+  [16, 10, 1, 'H'], [16, 6, 1, 'S'], [13, 2, 1, 'S'], [12, 3, 1, 'H'], [12, 4, 1, 'S'], [12, 7, 1, 'H'],
+  [11, 11, 1, 'H'], [11, 10, 1, 'D'], [10, 10, 1, 'H'], [10, 9, 1, 'D'], [9, 2, 1, 'H'], [9, 3, 1, 'D'],
+  [9, 7, 1, 'H'], [11, 6, 0, 'H'], [17, 11, 1, 'S'], [8, 6, 1, 'H'],
+  [13, 5, 1, 'D', 1], [13, 4, 1, 'H', 1], [15, 4, 1, 'D', 1], [16, 3, 1, 'H', 1], [17, 3, 1, 'D', 1],
+  [17, 2, 1, 'H', 1], [17, 7, 1, 'H', 1], [18, 2, 1, 'S', 1], [18, 3, 1, 'D', 1], [18, 3, 0, 'S', 1],
+  [18, 8, 1, 'S', 1], [18, 9, 1, 'H', 1], [19, 6, 1, 'S', 1], [20, 11, 1, 'S', 1],
+  [12, 10, 1, 'P', 1, 11], [16, 10, 1, 'P', 0, 8], [20, 6, 1, 'S', 0, 10], [18, 7, 1, 'S', 0, 9],
+  [18, 9, 1, 'P', 0, 9], [18, 10, 1, 'S', 0, 9], [14, 7, 1, 'P', 0, 7], [14, 8, 1, 'H', 0, 7],
+  [12, 6, 1, 'P', 0, 6], [12, 7, 1, 'H', 0, 6], [10, 9, 1, 'D', 0, 5], [10, 10, 1, 'H', 0, 5],
+  [8, 5, 1, 'P', 0, 4], [8, 4, 1, 'H', 0, 4], [6, 7, 1, 'P', 0, 3], [4, 8, 1, 'H', 0, 2],
+]) if (best(t, u, c, soft, pair) !== want) throw new Error(`strategy self-check failed: ${soft ? 'soft ' : ''}${pair ? 'pair ' : ''}${t} vs ${u}`);
+
+const KEY = 'bj-trainer-v1', WINDOW = 50, NEED = 48, MAX_LEVEL = 4;
+const NAMES = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split' };
+const MIN_LEVEL = { H: 1, S: 1, D: 2, P: 4 };
+const SUITS = [['♠', 'spades'], ['♥', 'hearts'], ['♦', 'diamonds'], ['♣', 'clubs']];
+const $ = id => document.getElementById(id);
+const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+
+let st = { level: 1, unlocked: 1, hist: { 1: [], 2: [] }, miss: {} };
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+
+let cur;
+
+function cardHtml(v) {
+  const rank = v === 11 ? 'A' : v === 10 ? ['10', 'J', 'Q', 'K'][rand(0, 3)] : v;
+  const [sym, name] = SUITS[rand(0, 3)];
+  return `<div class="card${sym === '♥' || sym === '♦' ? ' red' : ''}" role="img" aria-label="${rank} of ${name}">${rank}<span>${sym}</span></div>`;
+}
+
+function deal() {
+  // Missed hands come back more often; obvious totals come up less.
+  const opts = [];
+  let sum = 0;
+  const add = (t, u, soft, base, pair) => {
+    const k = `${st.level}:${pair ? 'p' : soft ? 's' : ''}${pair || t}:${u}`;
+    sum += base + 3 * (st.miss[k] || 0);
+    opts.push({ total: t, up: u, soft, pair, k, sum });
+  };
+  // The newest hand type makes up most of each level, with earlier types mixed in.
+  const hard = st.level >= 4 ? 0.3 : st.level >= 3 ? 0.4 : 1, softW = st.level >= 4 ? 0.3 : 1;
+  for (let u = 2; u <= 11; u++) {
+    for (let t = 5; t <= 19; t++) add(t, u, false, hard * (t <= 7 || t >= 18 ? 0.25 : 1));
+    if (st.level >= 3) for (let t = 13; t <= 20; t++) add(t, u, true, softW * (t >= 19 ? 0.25 : 1));
+    if (st.level >= 4) for (let v = 2; v <= 11; v++) add(v === 11 ? 12 : v * 2, u, false, v === 10 ? 0.25 : 1, v);
+  }
+  const r = Math.random() * sum;
+  const { total, up, soft, pair, k } = opts.find(o => r < o.sum);
+  let a = pair || 11, b = pair || total - 11; // pair, or soft hand: ace plus 2..9
+  if (!soft && !pair) {
+    do { a = rand(Math.max(2, total - 10), Math.min(10, total - 2)); } while (a * 2 === total);
+    b = total - a;
+  }
+  cur = { total, up, soft, pair, k, done: false, at: Date.now() };
+  $('dealer').innerHTML = cardHtml(up);
+  $('player').innerHTML = rand(0, 1) ? cardHtml(a) + cardHtml(b) : cardHtml(b) + cardHtml(a);
+  $('total').textContent = pair ? `a pair of ${pair === 11 ? 'aces' : pair + 's'}` : (soft ? 'soft ' : '') + total;
+  $('feedback').textContent = '';
+  $('feedback').className = '';
+  render();
+}
+
+function render() {
+  const h = st.hist[st.level] ||= [], right = h.filter(Boolean).length;
+  for (const b of document.querySelectorAll('[data-level]')) {
+    const lv = +b.dataset.level;
+    b.setAttribute('aria-pressed', lv === st.level);
+    b.disabled = lv > st.unlocked;
+    b.textContent = (b.disabled ? '🔒 ' : '') + b.dataset.label;
+  }
+  $('progress').textContent = (h.length ? `Last ${h.length} hands: ${right} right` : 'No hands played yet')
+    + (st.level === st.unlocked && st.level < MAX_LEVEL ? ` · get ${NEED} of ${WINDOW} right to unlock level ${st.level + 1}` : '');
+  for (const b of document.querySelectorAll('[data-a]')) b.hidden = cur.done || st.level < MIN_LEVEL[b.dataset.a];
+  document.querySelector('[data-a=P]').disabled = !cur.pair;
+  $('next').hidden = !cur.done;
+}
+
+function answer(a) {
+  // 300 ms guard: Next sits where the answer buttons are, so a double tap must not answer the new hand.
+  if (cur.done || Date.now() - cur.at < 300 || st.level < MIN_LEVEL[a] || (a === 'P' && !cur.pair)) return;
+  cur.done = true;
+  const canD = st.level >= 2, want = best(cur.total, cur.up, canD, cur.soft, cur.pair), ok = a === want;
+  const h = st.hist[st.level] ||= [];
+  h.push(ok);
+  if (h.length > WINDOW) h.shift();
+  const k = cur.k;
+  const m = Math.max(0, (st.miss[k] || 0) + (ok ? -1 : 1));
+  if (m) st.miss[k] = m; else delete st.miss[k];
+  let unlocked = '';
+  if (st.level === st.unlocked && st.unlocked < MAX_LEVEL && h.length === WINDOW && h.filter(Boolean).length >= NEED) {
+    st.unlocked++;
+    unlocked = ` Level ${st.unlocked} is unlocked.`;
+  }
+  save();
+  const f = $('feedback');
+  f.className = ok ? 'ok' : 'bad';
+  f.innerHTML = `<strong>${ok ? '✓ Correct.' : `✗ ${NAMES[want]} was right.`}</strong> ${why(cur.total, cur.up, canD, cur.soft, cur.pair)}${unlocked}`;
+  render();
+}
+
+for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => answer(b.dataset.a);
+for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => { st.level = +b.dataset.level; save(); deal(); };
+$('next').onclick = deal;
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (cur.done) { if (k === ' ' || k === 'enter') { e.preventDefault(); deal(); } }
+  else if (k === 'h' || k === 's' || k === 'd' || k === 'p') answer(k.toUpperCase());
+});
+
+if (st.level > st.unlocked) st.level = st.unlocked;
+deal();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // fails on file://, which is fine
+</script>
+</body>
+</html>

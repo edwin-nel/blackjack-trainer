@@ -24,6 +24,7 @@
     margin: 0; min-height: 100dvh; display: grid; justify-items: center;
     background: radial-gradient(circle at 50% 30%, var(--felt), var(--felt-dark));
     color: var(--ink); font: 1rem/1.4 system-ui, sans-serif;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; /* it's an app: no text selection or long-press menu */
   }
   main {
     /* Full-height column: levels at the top, cards in the middle, buttons pinned to the bottom by your thumb. */
@@ -60,13 +61,13 @@
   .card.back { background: repeating-linear-gradient(45deg, #7f1d1d 0 6px, #991b1b 6px 12px); border: 4px solid var(--card); }
   .card {
     width: var(--cw); height: calc(var(--cw) * 1.4); border-radius: .6rem; background: var(--card); color: var(--black);
-    display: grid; place-content: center; position: relative; font-size: calc(var(--cw) * .82); font-weight: 700; line-height: 1;
+    display: grid; place-content: center; position: relative; font-size: calc(var(--cw) * .68); font-weight: 700; line-height: 1; padding-bottom: calc(var(--cw) * .06);
     box-shadow: 0 4px 10px rgb(0 0 0 / .35);
   }
-  .card.wide { font-size: calc(var(--cw) * .64); letter-spacing: -.06em; } /* "10" is two characters */
+  .card.wide { font-size: calc(var(--cw) * .56); letter-spacing: -.06em; } /* "10" is two characters */
   /* Small suit in two opposite corners, like a real card. */
-  .card i { position: absolute; top: .3rem; left: .35rem; font-style: normal; font-size: calc(var(--cw) * .27); line-height: 1; letter-spacing: 0; }
-  .card i:last-child { top: auto; left: auto; bottom: .3rem; right: .35rem; transform: rotate(180deg); }
+  .card i { position: absolute; top: calc(var(--cw) * .03); left: calc(var(--cw) * .05); font-style: normal; font-size: calc(var(--cw) * .35); line-height: 1; letter-spacing: 0; }
+  .card i:last-child { top: auto; left: auto; bottom: calc(var(--cw) * .03); right: calc(var(--cw) * .05); transform: rotate(180deg); }
   .card.red { color: var(--red); }
   #feedback { margin: 0; min-height: 4.5em; text-align: center; }
   #feedback.note { color: var(--muted); }

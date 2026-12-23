@@ -69,6 +69,7 @@
   .card i:last-child { top: auto; left: auto; bottom: .3rem; right: .35rem; transform: rotate(180deg); }
   .card.red { color: var(--red); }
   #feedback { margin: 0; min-height: 4.5em; text-align: center; }
+  #feedback.note { color: var(--muted); }
   #feedback.ok strong { color: var(--ok); }
   #feedback.bad strong { color: var(--bad); }
   .actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
@@ -91,6 +92,7 @@
   #chart td.D { background: #93c5fd; }
   #chart td.P { background: #86efac; }
   #chart td.cur { outline: 3px solid #fff; outline-offset: -1px; box-shadow: inset 0 0 0 3px var(--black); }
+  #chart td.weak { background-image: linear-gradient(225deg, var(--black) 0 .5em, transparent .5em); } /* dark corner flag */
   #chart caption { caption-side: bottom; padding-top: .4em; color: var(--muted); }
   [hidden] { display: none !important; }
 </style>
@@ -251,15 +253,12 @@ const label = (h, plain) => {
   return !plain && p ? `a pair of ${p === 11 ? 'aces' : p + 's'}` : (!plain && soft ? 'soft ' : '') + total;
 };
 
-function deal() {
-  // Missed hands come back more often; obvious totals come up less.
+// Every opening hand the current level can deal, with how often it normally comes up (w). Obvious totals come up less.
+// k is the hand's key in st.miss, e.g. "2:16:10" (level 2, hard 16 against a 10), "3:s18:9", "4:p8:11".
+function scenarios() {
   const opts = [];
-  let sum = 0;
-  const add = (t, u, soft, base, pair) => {
-    const k = `${st.level}:${pair ? 'p' : soft ? 's' : ''}${pair || t}:${u}`;
-    sum += base + 3 * (st.miss[k] || 0);
-    opts.push({ total: t, up: u, soft, pair, k, sum });
-  };
+  const add = (t, u, soft, w, pair) =>
+    opts.push({ total: t, up: u, soft, pair, w, k: `${st.level}:${pair ? 'p' : soft ? 's' : ''}${pair || t}:${u}` });
   // The newest hand type makes up most of each level, with earlier types mixed in.
   const hard = st.level >= 4 ? 0.3 : st.level >= 3 ? 0.4 : 1, softW = st.level >= 4 ? 0.3 : 1;
   for (let u = 2; u <= 11; u++) {
@@ -267,8 +266,20 @@ function deal() {
     if (st.level >= 3) for (let t = 13; t <= 20; t++) add(t, u, true, softW * (t >= 19 ? 0.25 : 1));
     if (st.level >= 4) for (let v = 2; v <= 11; v++) add(v === 11 ? 12 : v * 2, u, false, v === 10 ? 0.25 : 1, v);
   }
-  const r = Math.random() * sum;
-  const { total, up, soft, pair, k } = opts.find(o => r < o.sum);
+  return opts;
+}
+const weakSpots = () => scenarios().filter(o => st.miss[o.k]);
+
+function deal() {
+  // Half the time, when you have weak spots, the hand is one of them (never the same one twice running).
+  // st.miss[k] counts the right answers still owed, so the more recently missed a hand is, the likelier it comes back.
+  const pick = (list, w) => {
+    let r = Math.random() * list.reduce((sum, o) => sum + w(o), 0);
+    return list.find(o => (r -= w(o)) < 0) || list[list.length - 1];
+  };
+  const pool = weakSpots().filter(o => o.k !== (cur && cur.k));
+  const review = pool.length > 0 && Math.random() < 0.5;
+  const { total, up, soft, pair, k } = review ? pick(pool, o => st.miss[o.k]) : pick(scenarios(), o => o.w);
   let a = pair || 11, b = pair || total - 11; // pair, or soft hand: ace plus 2..9
   if (!soft && !pair) {
     do { a = rand(Math.max(2, total - 10), Math.min(10, total - 2)); } while (a * 2 === total);
@@ -282,8 +293,8 @@ function deal() {
     hands: [{ cards: rand(0, 1) ? [mk(a), mk(b)] : [mk(b), mk(a)] }],
     i: 0, phase: 'ask', at: Date.now(),
   };
-  $('feedback').textContent = '';
-  $('feedback').className = '';
+  $('feedback').textContent = review ? 'You missed this one before.' : '';
+  $('feedback').className = review ? 'note' : '';
   render();
 }
 
@@ -309,6 +320,8 @@ function render() {
   document.querySelector('[data-a=D]').disabled = !canD(hand());
   document.querySelector('[data-a=P]').disabled = !pairOf(hand());
   $('next').hidden = ask;
+  const n = weakSpots().length;
+  $('peek').textContent = 'Hold to see the chart' + (n ? ` · ${n} weak spot${n === 1 ? '' : 's'}` : '');
 }
 
 function answer(a) {
@@ -321,10 +334,12 @@ function answer(a) {
   const hist = st.hist[st.level] ||= [];
   hist.push(ok);
   if (hist.length > WINDOW) hist.shift();
-  if (cur.k) { // only the opening decision feeds "deal my misses more often"
-    const m = Math.max(0, (st.miss[cur.k] || 0) + (ok ? -1 : 1));
-    if (m) st.miss[cur.k] = m; else delete st.miss[cur.k];
-    cur.k = null;
+  // Learn from every decision whose answer is the same on two cards, so the hand can be dealt again as an opener.
+  // (After a hit you can't double, so "hit 11" there teaches nothing about the two-card 11.)
+  const p = pairOf(h), k = `${st.level}:${p ? 'p' + p : (soft ? 's' : '') + total}:${cur.up}`;
+  if (best(total, cur.up, st.level >= 2, soft, p) === want) {
+    const m = ok ? (st.miss[k] || 0) - 1 : 3; // a miss comes back until it has been answered right three times
+    if (m > 0) st.miss[k] = m; else delete st.miss[k];
   }
   save();
   const f = $('feedback');
@@ -393,13 +408,17 @@ function chartHtml() {
   const dbl = live ? canD(h) : st.level >= 2, ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   const here = !live ? '' : p ? `p${p}` : soft ? `s${total}` : `h${Math.min(17, Math.max(8, total))}`;
   const used = new Set();
+  let anyWeak = false;
   let html = `<table><tr><th>Dealer</th>${ups.map(u => `<th scope="col">${u === 11 ? 'A' : u}</th>`).join('')}</tr>`;
   const section = (title, rows) => {
     html += `<tr><th class="sec" colspan="11">${title}</th></tr>`;
     for (const [label, key, t, soft, pair] of rows) html += `<tr><th scope="row">${label}</th>${ups.map(u => {
       const a = best(t, u, dbl, soft, pair);
       used.add(a);
-      return `<td class="${a}${key === here && u === cur.up ? ' cur' : ''}">${a}</td>`;
+      const keys = key === 'h17' ? [17, 18, 19] : key === 'h8' ? [5, 6, 7, 8] : [key.replace('h', '')];
+      const weak = keys.some(f => st.miss[`${st.level}:${f}:${u}`]);
+      anyWeak ||= weak;
+      return `<td class="${a}${weak ? ' weak' : ''}${key === here && u === cur.up ? ' cur' : ''}">${a}</td>`;
     }).join('')}</tr>`;
   };
   const range = (hi, lo, f) => Array.from({ length: hi - lo + 1 }, (_, i) => f(hi - i));
@@ -407,7 +426,8 @@ function chartHtml() {
   if (st.level >= 3) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
   if (st.level >= 4) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
   return `${html}<caption>${'HSDP'.split('').filter(a => used.has(a)).map(a => `${a} = ${NAMES[a]}`).join(' · ')}`
-    + `${st.level >= 2 && !dbl ? '<br>No doubling after a hit, so this chart leaves Double out.' : ''}</caption></table>`;
+    + `${st.level >= 2 && !dbl ? '<br>No doubling after a hit, so this chart leaves Double out.' : ''}`
+    + `${anyWeak ? '<br>◥ marks a hand you missed and are still practising.' : ''}</caption></table>`;
 }
 
 function peek(on) {

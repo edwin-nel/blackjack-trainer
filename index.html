@@ -84,6 +84,7 @@
   /* Only the answer buttons go down the side; the chart button stays full width along the bottom. */
   body:not([data-btn="bottom"]) #controls { display: contents; }
   body:not([data-btn="bottom"]) #peek { grid-area: peek; }
+  body:not([data-btn="bottom"]) section { align-content: start; padding-top: .75rem; } /* cards sit up under the top line */
   /* Sized and ordered for a thumb: big targets, well apart. The stack sits at mid-height on the screen edge,
      where a thumb rests when the phone is held in one hand, with Hit and Stand lowest and Double and Split above. */
   body:not([data-btn="bottom"]) .actions {

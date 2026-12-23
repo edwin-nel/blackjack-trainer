@@ -324,6 +324,7 @@ for (const [t, u, c, want, soft, pair] of [
 
 const KEY = 'bj-trainer-v1', WINDOW = 50;
 const NAMES = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split' };
+const mark = a => a === 'P' ? '/' : a; // the chart prints a split as "/", so S only ever means Stand
 const MIN_LEVEL = { H: 1, S: 1, D: 2, P: 4 };
 const SUITS = [['♠', 'spades'], ['♥', 'hearts'], ['♦', 'diamonds'], ['♣', 'clubs']];
 const RANKS = ['A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'];
@@ -558,14 +559,14 @@ function chartHtml() {
       const keys = key === 'h17' ? [17, 18, 19] : key === 'h8' ? [5, 6, 7, 8] : [key.replace('h', '')];
       const weak = keys.some(f => st.miss[`${st.level}:${f}:${u}`]);
       anyWeak ||= weak;
-      return `<td class="${a}${weak ? ' weak' : ''}${key === here && u === cur.up ? ' cur' : ''}">${a}</td>`;
+      return `<td class="${a}${weak ? ' weak' : ''}${key === here && u === cur.up ? ' cur' : ''}">${mark(a)}</td>`;
     }).join('')}</tr>`;
   };
   const range = (hi, lo, f) => Array.from({ length: hi - lo + 1 }, (_, i) => f(st.set.rows === 'asc' ? lo + i : hi - i));
   section('Your hard total', range(17, 8, t => [t === 17 ? '17+' : t === 8 ? '5–8' : t, `h${t}`, t]));
   if (st.level >= 3) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
   if (st.level >= 4) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
-  const notes = ['HSDP'.split('').filter(a => used.has(a)).map(a => `${a} = ${NAMES[a]}`).join(' · '),
+  const notes = ['HSDP'.split('').filter(a => used.has(a)).map(a => `${mark(a)} = ${NAMES[a]}`).join(' · '),
     st.level >= 2 && !dbl && 'No doubling after a hit, so this chart leaves Double out.',
     anyWeak && '◥ marks a hand you missed and are still practising.'].filter(Boolean);
   // --rows: every table row plus the lines of notes, so the stylesheet can make them all fit the screen.

@@ -127,6 +127,7 @@
   body:not([data-btn="bottom"]) [data-a=D] { grid-row: 2; }
   body:not([data-btn="bottom"]) [data-a=H] { grid-row: 3; }
   body:not([data-btn="bottom"]) :is([data-a=S], #next) { grid-row: 4; }
+  body[data-peek="tap"] #chart { pointer-events: auto; } /* a tap anywhere on the open chart closes it, and can't reach an answer button underneath */
   dialog {
     width: min(22rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--muted); border-radius: 1rem;
     background: var(--felt-dark); color: var(--ink);
@@ -220,6 +221,12 @@
       <option value="bottom">Along the bottom</option>
       <option value="left">Down the left side</option>
       <option value="right">Down the right side</option>
+    </select>
+  </label>
+  <label>Chart button
+    <select data-set="peek">
+      <option value="hold">Hold to open, release to close</option>
+      <option value="tap">Tap to open, tap to close</option>
     </select>
   </label>
   <label>Chart: dealer's card, left to right
@@ -349,7 +356,7 @@ const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
 let st = { level: 1, hist: {}, miss: {}, score: 0 };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
-st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, ...st.set }; // settings, with defaults for anything not saved yet
+st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, peek: 'hold', ...st.set }; // settings, with defaults for anything not saved yet
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 // cur = the hand in play: { up, upCard, hole, dealer, hands: [{ cards, split, doubled, done }], i, phase, k, at }
@@ -472,7 +479,7 @@ function render() {
   $('next').hidden = ask;
   const n = weakSpots().length;
   $('reset').textContent = `Reset score (now ${signed(st.score)})`; // shows the result of pressing it
-  $('peek').textContent = 'Hold to see the chart' + (n ? ` · ${n} weak spot${n === 1 ? '' : 's'}` : '');
+  $('peek').textContent = (st.set.peek === 'tap' ? 'Tap' : 'Hold') + ' to see the chart' + (n ? ` · ${n} weak spot${n === 1 ? '' : 's'}` : '');
 }
 
 function answer(a) {
@@ -596,10 +603,12 @@ function peek(on) {
   c.hidden = !on;
   $('peek').setAttribute('aria-expanded', on);
 }
-$('peek').onpointerdown = () => peek(true);
-for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => peek(false));
+const tap = () => st.set.peek === 'tap'; // setting: the chart opens and closes on a tap instead of only while held
+$('peek').onpointerdown = () => tap() || peek(true);
+for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => tap() || peek(false));
+$('chart').onclick = () => peek(false); // only reachable in tap mode, where the open chart takes taps (see stylesheet)
 $('peek').oncontextmenu = e => e.preventDefault();
-$('peek').onclick = e => { if (e.detail === 0) peek($('chart').hidden); }; // keyboard and screen readers can't hold, so they toggle
+$('peek').onclick = e => { if (tap() || e.detail === 0) peek($('chart').hidden); }; // keyboard and screen readers can't hold, so they toggle
 addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') peek(false); });
 
 for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => answer(b.dataset.a);
@@ -607,6 +616,7 @@ for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => { s
 $('next').onclick = next;
 function applySettings() {
   document.body.dataset.btn = st.set.btn;
+  document.body.dataset.peek = st.set.peek;
   for (const el of document.querySelectorAll('[data-set]')) el.value = st.set[el.dataset.set];
 }
 for (const el of document.querySelectorAll('[data-set]')) el.onchange = () => { st.set[el.dataset.set] = el.value; save(); applySettings(); render(); };

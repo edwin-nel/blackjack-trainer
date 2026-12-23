@@ -162,7 +162,8 @@
   dialog h2 { margin: 0 0 1rem; font-size: 1.2rem; outline: 0; } /* takes focus on open, so no button shows a focus ring */
   dialog label, dialog .lab { display: grid; gap: .3rem; margin-bottom: .6rem; color: var(--muted); font-size: .9rem; }
   dialog select { font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
-  #reset { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  #help { margin-top: .6rem; }
+  #reset, #help { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   #peek {
     grid-area: peek; width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted);
     -webkit-tap-highlight-color: transparent; /* iOS draws a dark box over a held button otherwise */
@@ -287,6 +288,7 @@
     </select>
   </label>
   <button id="reset" type="button"></button>
+  <button id="help" type="button">How the levels work</button>
 </dialog>
 
 <dialog id="intro" aria-labelledby="intro-title">
@@ -785,6 +787,7 @@ deal();
 for (const b of document.querySelectorAll('[data-intro]')) b.onclick = () => { st.level = +b.dataset.intro; deal(); $('intro').close(); };
 $('intro').onclose = () => { st.seen = true; save(); };
 if (!st.seen) $('intro').showModal();
+$('help').onclick = () => { $('settings').close(); $('intro').showModal(); }; // the same screen, on request
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // fails on file://, which is fine
 </script>
 </body>

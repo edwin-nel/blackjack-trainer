@@ -19,18 +19,23 @@
     --ok: #bbf7d0; --bad: #fecaca; --btn: #f4f1e8; --btn-ink: #0c3a1f;
   }
   * { box-sizing: border-box; }
-  /* --app-h is the app's height. The script raises it on iOS home-screen apps whose viewport is reported too short. */
-  html { background: var(--felt-dark); --app-h: 100dvh; overflow: hidden; }
+  /* --app-h is the app's height, which the script corrects on some iOS home-screen apps (see fitScreen).
+     --sat lets that script read the top safe-area inset. */
+  html { background: var(--felt-dark); --app-h: 100dvh; --sat: env(safe-area-inset-top, 0px); overscroll-behavior: none; }
+  html.tall { overflow: hidden; } /* the page is then taller than the reported viewport on purpose and must not scroll */
   body {
     margin: 0; min-height: var(--app-h); display: grid; justify-items: center;
-    background: radial-gradient(circle at 50% 30%, var(--felt), var(--felt-dark));
+    /* Lit from the middle like a table under a lamp, and dark along the top edge so it meets the status bar's colour. */
+    background: linear-gradient(var(--felt-dark), transparent 4.5rem), radial-gradient(circle at 50% 40%, var(--felt), var(--felt-dark));
     color: var(--ink); font: 1rem/1.4 system-ui, sans-serif;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; /* it's an app: no text selection or long-press menu */
   }
   main {
-    /* Full-height column: levels at the top, cards in the middle, buttons pinned to the bottom by your thumb. */
-    width: 100%; max-width: 26rem; min-height: var(--app-h); display: flex; flex-direction: column; gap: 1.25rem;
-    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    /* One grid for every layout: top line, table, feedback, answer buttons, chart button.
+       The table gets all the height the other rows leave, and the cards are sized from it. */
+    width: 100%; max-width: 30rem; min-height: var(--app-h); display: grid; gap: .75rem;
+    grid-template: "head" auto "table" 1fr "fb" auto "ctl" auto "peek" auto / minmax(0, 1fr);
+    padding: max(.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
   button { touch-action: manipulation; } /* no double-tap zoom on fast answers */
   button {
@@ -42,63 +47,70 @@
   .levels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; }
   .levels button { min-height: 2.75rem; font-size: .85rem; padding: 0 .25rem; white-space: nowrap; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   .levels button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+  header { grid-area: head; }
   .top { display: flex; align-items: center; justify-content: space-between; }
   #progress { margin: 0; color: var(--muted); font-size: .9rem; }
   #progress b { color: var(--ink); font-size: 1.05rem; }
   #gear { min-height: 0; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; display: grid; place-items: center; background: transparent; color: var(--ink); }
-  section { flex: 1; display: grid; align-content: center; gap: 1rem; }
-  .row { display: grid; gap: .4rem; justify-items: center; }
-  .label { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; }
-  .label b { color: var(--ink); font-size: 1.1rem; }
-  /* --cw is the card width; everything on a card scales from it. It shrinks on short screens so nothing scrolls. */
-  .cards { --cw: clamp(4rem, calc(var(--app-h) * .11), 5.6rem); display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; min-height: calc(var(--cw) * 1.4); }
-  #player { gap: .6rem 1.5rem; }
-  .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
-  .hand.waiting { opacity: .45; }
-  /* Split hands and long hands use smaller cards so they still fit a phone. */
-  .cards.small { --cw: clamp(2.8rem, calc(var(--app-h) * .07), 3.6rem); }
-  .small .card { border-radius: .45rem; }
-  .small, .small .hand { gap: .35rem; }
-  #player.small { gap: .35rem 1.2rem; }
-  .card.back { background: repeating-linear-gradient(45deg, #7f1d1d 0 6px, #991b1b 6px 12px); border: 4px solid var(--card); }
-  .card {
-    width: var(--cw); height: calc(var(--cw) * 1.4); border-radius: .6rem; background: var(--card); color: var(--black);
-    display: grid; place-content: center; position: relative; font-size: calc(var(--cw) * .68); font-weight: 700; line-height: 1; padding-bottom: calc(var(--cw) * .06);
-    box-shadow: 0 4px 10px rgb(0 0 0 / .35);
+  /* The table measures itself (container-type: size), so its cards can be sized from the room it really has.
+     --n is the most cards in any row (set by the script) and --m how many hands the player holds: 2 after a split. */
+  section {
+    grid-area: table; container-type: size; min-height: 11rem; --n: 2; --m: 1; --fit: 2.06; --gap: .6rem;
+    display: grid; align-content: space-evenly; justify-items: center; gap: 1rem;
   }
+  section:has(.hand + .hand) { --m: 2; }
+  /* Two cards sit side by side. From its third card on, a hand is fanned like on a real table, each card covering
+     15% of the one before, so a hit doesn't shrink everything; 15% still leaves every rank in full view.
+     --fit is how many card widths the longest row spans. */
+  section:has(.card:nth-child(3)) { --fit: calc(1 + (var(--n) - 1) * .85); }
+  .row { display: grid; gap: .4rem; justify-items: center; }
+  /* One line always: the longest label, "You have a pair of aces", is 18.3em wide, so 5.1cqw keeps it inside a narrow table. */
+  .label { color: var(--muted); font-size: min(.9rem, 5.1cqw); text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; }
+  .label b { color: var(--ink); font-size: 1.5em; }
+  .cards { display: grid; gap: var(--gap); }
+  /* --cw is the card width; everything on a card scales from it. Every card on the table is the same size, the
+     biggest that fits: as tall as an equal share of the table allows (5.8rem is the two labels and the spacing),
+     and narrow enough for the longest row.
+     shortcut: container units and :has() need Safari 16 (2022) or newer; add a vh-based size if older phones must work. */
+  .hand {
+    --cw: min(calc((100cqh - 5.8rem - (var(--m) - 1) * var(--gap)) / (var(--m) + 1) / 1.4), calc(100cqw / var(--fit)), 10rem);
+    display: flex; justify-content: center;
+  }
+  .card + .card { margin-left: calc(var(--cw) * .06); }
+  .hand:has(.card:nth-child(3)) .card + .card { margin-left: calc(var(--cw) * -.15); }
+  .hand.waiting { opacity: .45; }
+  .card {
+    width: var(--cw); height: calc(var(--cw) * 1.4); border-radius: calc(var(--cw) * .1); background: var(--card); color: var(--black);
+    display: grid; place-content: center; position: relative; font-size: calc(var(--cw) * .68); font-weight: 700; line-height: 1; padding-bottom: calc(var(--cw) * .06);
+    box-shadow: 0 calc(var(--cw) * .04) calc(var(--cw) * .1) rgb(0 0 0 / .35);
+  }
+  .card.back { background: repeating-linear-gradient(45deg, #7f1d1d 0 calc(var(--cw) * .07), #991b1b 0 calc(var(--cw) * .14)); border: calc(var(--cw) * .045) solid var(--card); }
   .card.wide { font-size: calc(var(--cw) * .56); letter-spacing: -.06em; } /* "10" is two characters */
   /* Small suit in two opposite corners, like a real card. */
   .card i { position: absolute; top: calc(var(--cw) * .03); left: calc(var(--cw) * .05); font-style: normal; font-size: calc(var(--cw) * .35); line-height: 1; letter-spacing: 0; }
   .card i:last-child { top: auto; left: auto; bottom: calc(var(--cw) * .03); right: calc(var(--cw) * .05); transform: rotate(180deg); }
   .card.red { color: var(--red); }
-  #feedback { margin: 0; min-height: 4.5em; text-align: center; }
+  /* Four lines are kept free for the feedback, so the cards don't change size when it appears. */
+  #feedback { grid-area: fb; margin: 0; min-height: 5.6em; text-align: center; text-wrap: balance; }
   #feedback.note { color: var(--muted); }
   #feedback.ok strong { color: var(--ok); }
   #feedback.bad strong { color: var(--bad); }
-  .actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
-  #controls { display: grid; gap: .75rem; }
-  /* Setting "buttons down the side": the buttons become a column beside the cards, at the bottom corner by your thumb. */
-  header { grid-area: head; } section { grid-area: table; } #feedback { grid-area: fb; } #controls { grid-area: ctl; }
-  body:not([data-btn="bottom"]) main { display: grid; grid-template-rows: auto 1fr auto auto; column-gap: .75rem; }
-  body[data-btn="right"] main { grid-template-columns: 1fr 5rem; grid-template-areas: "head head" "table ctl" "fb ctl" "peek peek"; }
-  body[data-btn="left"] main { grid-template-columns: 5rem 1fr; grid-template-areas: "head head" "ctl table" "ctl fb" "peek peek"; }
-  /* Only the answer buttons go down the side; the chart button stays full width along the bottom. */
-  body:not([data-btn="bottom"]) #controls { display: contents; }
-  body:not([data-btn="bottom"]) #peek { grid-area: peek; }
-  body:not([data-btn="bottom"]) section { align-content: start; padding-top: .75rem; } /* cards sit up under the top line */
-  /* Sized and ordered for a thumb: big targets, well apart. The stack sits at mid-height on the screen edge,
-     where a thumb rests when the phone is held in one hand, with Hit and Stand lowest and Double and Split above. */
+  .actions { grid-area: ctl; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
+  /* Setting "buttons down the side": the answer buttons become a narrow column beside the cards.
+     The feedback and the chart button keep the full width underneath. */
+  body[data-btn="right"] main { grid-template: "head head" auto "table ctl" 1fr "fb fb" auto "peek peek" auto / minmax(0, 1fr) 5rem; }
+  body[data-btn="left"] main { grid-template: "head head" auto "ctl table" 1fr "fb fb" auto "peek peek" auto / 5rem minmax(0, 1fr); }
+  /* Sized and placed for a thumb: four slots low on the screen edge, where a thumb rests when the phone is held in
+     one hand. Every button keeps its own slot on every level, Hit and Stand lowest, so nothing moves under the thumb. */
   body:not([data-btn="bottom"]) .actions {
-    grid-area: ctl; align-self: center; grid-auto-flow: row; gap: .75rem;
-    /* Always four buttons tall and filled from the bottom, so Hit and Stand stay put on every level. */
-    min-height: calc(4 * 4.25rem + 3 * .75rem); align-content: end;
+    align-self: end; min-height: 0; height: min(100% - 2.25rem, 4 * 4.25rem + 3 * .75rem); margin-bottom: 2.25rem;
+    grid-auto-flow: row; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: .75rem;
   }
-  body:not([data-btn="bottom"]) .actions button { min-height: 4.25rem; font-size: 1.05rem; }
-  body:not([data-btn="bottom"]) [data-a=D] { order: -1; }
-  body:not([data-btn="bottom"]) [data-a=P] { order: -2; }
-  /* Less width beside the button column, so cards also scale from the screen width: three must still fit across. */
-  body:not([data-btn="bottom"]) .cards { --cw: clamp(3.2rem, min(calc(var(--app-h) * .11), 20vw), 4.9rem); }
-  body:not([data-btn="bottom"]) .cards.small { --cw: clamp(2.6rem, min(calc(var(--app-h) * .07), 12vw), 3.4rem); }
+  body:not([data-btn="bottom"]) .actions button { min-height: 0; font-size: 1.05rem; }
+  body:not([data-btn="bottom"]) [data-a=P] { grid-row: 1; }
+  body:not([data-btn="bottom"]) [data-a=D] { grid-row: 2; }
+  body:not([data-btn="bottom"]) [data-a=H] { grid-row: 3; }
+  body:not([data-btn="bottom"]) :is([data-a=S], #next) { grid-row: 4; }
   dialog {
     width: min(22rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--muted); border-radius: 1rem;
     background: var(--felt-dark); color: var(--ink);
@@ -110,20 +122,27 @@
   dialog form button { width: 100%; }
   #reset { width: 100%; min-height: 2.75rem; margin-bottom: .75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   #peek {
-    width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted);
+    grid-area: peek; width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted);
     -webkit-tap-highlight-color: transparent; /* iOS draws a dark box over a held button otherwise */
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; /* a long press must not select, pop a menu or scroll */
   }
   #chart {
     position: fixed; inset: 0 0 auto; height: var(--app-h); z-index: 1; pointer-events: none; background: var(--felt-dark);
-    display: grid; place-items: start center; padding: max(.5rem, env(safe-area-inset-top)) .5rem 0;
+    container-type: size; display: grid; place-items: center;
+    padding: max(.75rem, env(safe-area-inset-top)) .5rem max(.75rem, env(safe-area-inset-bottom));
   }
-  /* Sized from the screen height so all 34 rows of the full chart fit without scrolling. */
-  #chart table { width: min(100%, 26rem); table-layout: fixed; border-collapse: collapse; text-align: center; font-size: min(1rem, calc((var(--app-h) - 8rem) / 50)); line-height: 1.35; }
+  /* Every row is the same height, --rh, chosen so the chart's --rows rows fill the screen: one table on the early
+     levels gets tall rows, all three on the last level still fit without scrolling. */
+  #chart table {
+    --rh: min(calc(100cqh / var(--rows)), 2.4rem, 10.5cqw); /* never much taller than a cell is wide */
+    width: min(100%, 30rem); table-layout: fixed; border-collapse: collapse; text-align: center;
+    font-size: min(calc(var(--rh) * .62), 1.15rem, 5.6cqw); line-height: 1;
+  }
+  #chart th, #chart td { height: var(--rh); padding: 0; }
   #chart th { font-weight: 600; color: var(--muted); }
   #chart col.first { width: 16%; } /* room for "Dealer" and "10,10"; a percentage, since Safari ignores em widths on <col> */
   #chart col + col { width: 8.4%; }
-  #chart th.sec { text-align: left; color: var(--ink); padding-top: .3em; }
+  #chart th.sec { text-align: left; color: var(--ink); vertical-align: bottom; padding-bottom: .25em; }
   #chart td { border: 1px solid var(--felt-dark); font-weight: 700; color: var(--black); }
   #chart td.H { background: #fca5a5; }
   #chart td.S { background: #fde047; }
@@ -131,7 +150,7 @@
   #chart td.P { background: #86efac; }
   #chart td.cur { outline: 3px solid #fff; outline-offset: -1px; box-shadow: inset 0 0 0 3px var(--black); }
   #chart td.weak { background-image: linear-gradient(225deg, var(--black) 0 .5em, transparent .5em); } /* dark corner flag */
-  #chart caption { caption-side: bottom; padding-top: .4em; color: var(--muted); }
+  #chart caption { caption-side: bottom; color: var(--muted); line-height: var(--rh); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -143,12 +162,11 @@
 
   <section aria-label="Table">
     <div class="row"><span class="label" id="dlabel">Dealer shows</span><div id="dealer" class="cards"></div></div>
-    <div class="row"><span class="label">You have <b id="total"></b></span><div id="player" class="cards"></div></div>
+    <div class="row"><span class="label" id="plabel"></span><div id="player" class="cards"></div></div>
   </section>
 
   <p id="feedback" aria-live="polite"></p>
 
-  <div id="controls">
   <div class="actions">
     <button data-a="H">Hit</button>
     <button data-a="S">Stand</button>
@@ -157,7 +175,6 @@
     <button id="next" hidden>New hand</button>
   </div>
   <button id="peek" aria-expanded="false" aria-controls="chart">Hold to see the chart</button>
-  </div>
 </main>
 <div id="chart" hidden></div>
 <dialog id="settings" aria-labelledby="set-title">
@@ -170,6 +187,18 @@
       <button data-level="4">Pairs</button>
     </div>
   </div>
+  <label>Decks in the shoe
+    <select data-set="decks">
+      <option value="1">1 deck</option>
+      <option value="2">2 decks</option>
+      <option value="3">3 decks</option>
+      <option value="4">4 decks</option>
+      <option value="5">5 decks</option>
+      <option value="6">6 decks</option>
+      <option value="7">7 decks</option>
+      <option value="8">8 decks</option>
+    </select>
+  </label>
   <label>Answer buttons
     <select data-set="btn">
       <option value="bottom">Along the bottom</option>
@@ -195,15 +224,22 @@
 
 <script>
 'use strict';
-// Some iOS versions give a home-screen app a viewport that is shorter than the screen by the height of the status
-// bar, leaving a dead band at the bottom. navigator.standalone exists only on iOS, so nothing else is affected.
+// An iOS home-screen app comes in two shapes, set for good when it is added to the Home Screen.
+// Added before this page asked to draw under the status bar, it sits below the bar and its viewport is right.
+// Added since, it draws under the bar, and some iOS versions then report a viewport short by the bar's height,
+// leaving a dead band at the bottom. Only that second shape has a top safe-area inset, so only then is the
+// full screen height used. navigator.standalone exists only on iOS, so nothing else is affected.
 function fitScreen() {
-  const short = navigator.standalone && matchMedia('(orientation: portrait)').matches && screen.height > innerHeight;
-  document.documentElement.style.setProperty('--app-h', short ? screen.height + 'px' : '100dvh');
+  const root = document.documentElement, top = parseFloat(getComputedStyle(root).getPropertyValue('--sat')) || 0;
+  const short = !!navigator.standalone && top > 0 && matchMedia('(orientation: portrait)').matches && screen.height - innerHeight > 1;
+  root.classList.toggle('tall', short);
+  root.style.setProperty('--app-h', short ? screen.height + 'px' : '100dvh');
 }
 fitScreen();
 addEventListener('resize', fitScreen);
-// Rules assumed: 4–8 decks, dealer stands on soft 17.
+// Rules assumed: dealer stands on soft 17, double after split allowed, no resplitting, no surrender.
+// shortcut: one chart for every shoe size, the standard one for 4 or more decks. With 1 or 2 decks the published
+// tables differ in a few doubles and splits; add per-deck tables if that precision is wanted.
 // Levels 1–2 deal hard two-card hands only (no aces, no pairs), so nothing has to be unlearned later.
 // Level 3 adds soft hands (ace + 2..9). Level 4 adds pairs and Split.
 
@@ -290,27 +326,46 @@ const KEY = 'bj-trainer-v1', WINDOW = 50;
 const NAMES = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split' };
 const MIN_LEVEL = { H: 1, S: 1, D: 2, P: 4 };
 const SUITS = [['♠', 'spades'], ['♥', 'hearts'], ['♦', 'diamonds'], ['♣', 'clubs']];
+const RANKS = ['A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'];
 const $ = id => document.getElementById(id);
 const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
 let st = { level: 1, hist: {}, miss: {}, score: 0 };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
-st.set = { btn: 'bottom', cols: 'asc', rows: 'desc', ...st.set }; // settings, with defaults for anything not saved yet
+st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, ...st.set }; // settings, with defaults for anything not saved yet
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 // cur = the hand in play: { up, upCard, hole, dealer, hands: [{ cards, split, doubled, done }], i, phase, k, at }
 // phase: 'ask' (waiting for an answer; each answer is graded and played at once) -> 'over' (dealer done, result shown)
 let cur;
 
-function cardHtml(v) {
-  const rank = v === 11 ? 'A' : v === 10 ? ['10', 'J', 'Q', 'K'][rand(0, 3)] : v;
-  const [sym, name] = SUITS[rand(0, 3)];
+function cardHtml(rank, [sym, name]) {
   const suit = `<i>${sym}\uFE0E</i>`; // FE0E keeps iOS from drawing the suit as an emoji
-  return `<div class="card${sym === '♥' || sym === '♦' ? ' red' : ''}${rank === '10' ? ' wide' : ''}" role="img" aria-label="${rank} of ${name}">${suit}${rank}${suit}</div>`;
+  return `<div class="card${sym === '♥' || sym === '♦' ? ' red' : ''}${rank === 10 ? ' wide' : ''}" role="img" aria-label="${rank} of ${name}">${suit}${rank}${suit}</div>`;
 }
-const mk = v => ({ v, html: cardHtml(v) }); // a card keeps its face for the whole hand
-// shortcut: cards come from an endless deck, so every draw has the same odds; add a real shoe if counting is ever taught.
-const drawV = () => { const r = rand(1, 13); return r === 1 ? 11 : Math.min(r, 10); };
+
+// The shoe holds the number of decks chosen in Settings. Cards leave it as they are dealt, and it is shuffled
+// afresh when three quarters are gone. A card is { v, html }: its value (11 = ace) and its face.
+// Taking a random card from those left is the same as dealing from a shuffled pile, so the shoe keeps no order.
+const decks = () => Math.min(8, Math.max(1, Math.round(+st.set.decks) || 6));
+let shoe = [], shoeDecks = 0;
+function shuffle() {
+  shoeDecks = decks();
+  shoe = [];
+  for (let d = 0; d < shoeDecks; d++) for (const suit of SUITS) for (const rank of RANKS)
+    shoe.push({ v: rank === 'A' ? 11 : +rank || 10, html: cardHtml(rank, suit) });
+}
+// Deals a random card from those left whose value passes ok().
+function draw(ok = () => true) {
+  let pool = shoe.filter(c => ok(c.v));
+  if (!pool.length) { shuffle(); pool = shoe.filter(c => ok(c.v)); } // a hand starts with 20 or more cards left, so this is a safety net
+  const c = pool[rand(0, pool.length - 1)];
+  shoe.splice(shoe.indexOf(c), 1);
+  return c;
+}
+shuffle();
+if (shoe.length !== 52 * shoeDecks || shoe.filter(c => c.v === 10).length !== 16 * shoeDecks || draw(v => v === 11).v !== 11 || shoe.length !== 52 * shoeDecks - 1)
+  throw new Error('shoe self-check failed');
 
 function value(cards) {
   let t = 0, aces = 0;
@@ -360,16 +415,18 @@ function deal() {
     do { a = rand(Math.max(2, total - 10), Math.min(10, total - 2)); } while (a * 2 === total);
     b = total - a;
   }
+  // Shuffle when three quarters of the shoe are gone, when Settings changed the number of decks,
+  // or when the cards left can't make this hand.
+  const need = [up, a, b], left = v => shoe.filter(c => c.v === v).length;
+  const fresh = shoeDecks !== decks() || shoe.length < Math.max(20, 13 * shoeDecks) || need.some(v => left(v) < need.filter(x => x === v).length);
+  if (fresh) shuffle();
+  const notes = [fresh && cur && `New shoe: ${shoeDecks} deck${shoeDecks > 1 ? 's' : ''}, shuffled.`, review && 'You missed this one before.'].filter(Boolean);
+  const upCard = draw(v => v === up), cards = [draw(v => v === a), draw(v => v === b)];
+  if (rand(0, 1)) cards.reverse();
   // The dealer has already checked for blackjack, so the hidden card never makes 21.
-  let hole;
-  do { hole = drawV(); } while (hole + up === 21);
-  cur = {
-    up, upCard: mk(up), hole: mk(hole), dealer: null, k,
-    hands: [{ cards: rand(0, 1) ? [mk(a), mk(b)] : [mk(b), mk(a)] }],
-    i: 0, phase: 'ask', at: Date.now(),
-  };
-  $('feedback').textContent = review ? 'You missed this one before.' : '';
-  $('feedback').className = review ? 'note' : '';
+  cur = { up, upCard, hole: draw(v => v + up !== 21), dealer: null, k, hands: [{ cards }], i: 0, phase: 'ask', at: Date.now() };
+  $('feedback').textContent = notes.join(' ');
+  $('feedback').className = notes.length ? 'note' : '';
   render();
 }
 
@@ -383,13 +440,13 @@ function render() {
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
   const dealer = cur.dealer || [cur.upCard];
   $('dlabel').innerHTML = over ? `Dealer has <b>${value(dealer).total}</b>` : 'Dealer shows';
-  $('dealer').innerHTML = dealer.map(c => c.html).join('') + (cur.dealer ? '' : '<div class="card back" role="img" aria-label="face-down card"></div>');
-  $('dealer').classList.toggle('small', dealer.length > 3);
-  $('player').innerHTML = cur.hands.map((x, j) =>
-    `<div class="hand${multi && !over && j !== cur.i ? ' waiting' : ''}">${x.cards.map(c => c.html).join('')}</div>`).join('');
-  $('player').classList.toggle('small', multi || cur.hands.some(x => x.cards.length > 3));
-  $('total').textContent = over ? cur.hands.map(x => label(x, true)).join(' and ')
-    : label(hand()) + (multi ? ` (hand ${cur.i + 1} of ${cur.hands.length})` : '');
+  const row = (cards, cls = '') => `<div class="hand${cls}">${cards.join('')}</div>`;
+  $('dealer').innerHTML = row([...dealer.map(c => c.html), ...(cur.dealer ? [] : ['<div class="card back" role="img" aria-label="face-down card"></div>'])]);
+  $('player').innerHTML = cur.hands.map((x, j) => row(x.cards.map(c => c.html), multi && !over && j !== cur.i ? ' waiting' : '')).join('');
+  // The stylesheet sizes every card from the longest row on the table.
+  document.querySelector('section').style.setProperty('--n', Math.max(2, dealer.length, ...cur.hands.map(x => x.cards.length)));
+  $('plabel').innerHTML = over ? `You have <b>${cur.hands.map(x => label(x, true)).join(' and ')}</b>`
+    : `You have <b>${label(hand())}</b>` + (multi ? ` · hand ${cur.i + 1} of ${cur.hands.length}` : '');
 
   const ask = cur.phase === 'ask';
   for (const b of document.querySelectorAll('[data-a]')) b.hidden = !ask || st.level < MIN_LEVEL[b.dataset.a];
@@ -436,16 +493,12 @@ function play(a) {
   if (a === 'P') {
     // Each card starts its own hand. Split aces get one card each and stop, as in a casino.
     cur.hands.splice(cur.i, 1, ...h.cards.map(c => {
-      const cards = [c, mk(drawV())];
+      const cards = [c, draw()];
       return { cards, split: true, done: c.v === 11 || value(cards).total === 21 };
     }));
   } else {
-    if (a !== 'S') {
-      // Levels 1–2 have not taught soft hands yet, so a hit never turns a low hand soft.
-      let v;
-      do { v = drawV(); } while (st.level < 3 && v === 11 && value(h.cards).total <= 10);
-      h.cards.push(mk(v));
-    }
+    // Levels 1–2 have not taught soft hands yet, so a hit never turns a low hand soft.
+    if (a !== 'S') h.cards.push(draw(v => st.level >= 3 || v !== 11 || value(h.cards).total > 10));
     h.doubled = a === 'D';
     h.done = a !== 'H' || value(h.cards).total >= 21;
   }
@@ -459,7 +512,7 @@ function play(a) {
 function finish() {
   const d = [cur.upCard, cur.hole];
   // Dealer draws to 17 and stands on soft 17; no need to draw if every hand already bust.
-  if (cur.hands.some(x => value(x.cards).total <= 21)) while (value(d).total < 17) d.push(mk(drawV()));
+  if (cur.hands.some(x => value(x.cards).total <= 21)) while (value(d).total < 17) d.push(draw());
   cur.dealer = d;
   cur.phase = 'over';
   cur.at = Date.now();
@@ -495,8 +548,9 @@ function chartHtml() {
   let anyWeak = false;
   // Each section is: its title, then the dealer's cards, then the hands.
   const dealerRow = `<tr><th>Dealer</th>${ups.map(u => `<th scope="col">${u === 11 ? 'A' : u}</th>`).join('')}</tr>`;
-  let html = `<table><colgroup><col class="first"><col span="10"></colgroup>`;
+  let html = '', count = 0;
   const section = (title, rows) => {
+    count += rows.length + 2;
     html += `<tr><th class="sec" colspan="11">${title}</th></tr>${dealerRow}`;
     for (const [label, key, t, soft, pair] of rows) html += `<tr><th scope="row">${label}</th>${ups.map(u => {
       const a = best(t, u, dbl, soft, pair);
@@ -511,9 +565,12 @@ function chartHtml() {
   section('Your hard total', range(17, 8, t => [t === 17 ? '17+' : t === 8 ? '5–8' : t, `h${t}`, t]));
   if (st.level >= 3) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
   if (st.level >= 4) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
-  return `${html}<caption>${'HSDP'.split('').filter(a => used.has(a)).map(a => `${a} = ${NAMES[a]}`).join(' · ')}`
-    + `${st.level >= 2 && !dbl ? '<br>No doubling after a hit, so this chart leaves Double out.' : ''}`
-    + `${anyWeak ? '<br>◥ marks a hand you missed and are still practising.' : ''}</caption></table>`;
+  const notes = ['HSDP'.split('').filter(a => used.has(a)).map(a => `${a} = ${NAMES[a]}`).join(' · '),
+    st.level >= 2 && !dbl && 'No doubling after a hit, so this chart leaves Double out.',
+    anyWeak && '◥ marks a hand you missed and are still practising.'].filter(Boolean);
+  // --rows: every table row plus the lines of notes, so the stylesheet can make them all fit the screen.
+  return `<table style="--rows:${count + notes.length}"><colgroup><col class="first"><col span="10"></colgroup>${html}`
+    + `<caption>${notes.join('<br>')}</caption></table>`;
 }
 
 function peek(on) {

@@ -113,10 +113,10 @@
      The feedback and the chart button keep the full width underneath. */
   body[data-btn="right"] main { grid-template: "head head" auto "table ctl" 1fr "fb fb" auto "peek peek" auto / minmax(0, 1fr) 5rem; }
   body[data-btn="left"] main { grid-template: "head head" auto "ctl table" 1fr "fb fb" auto "peek peek" auto / 5rem minmax(0, 1fr); }
-  /* Sized and placed for a thumb: four slots low on the screen edge, where a thumb rests when the phone is held in
-     one hand. Every button keeps its own slot on every level, Hit and Stand lowest, so nothing moves under the thumb. */
+  /* Sized and placed for a thumb: four slots at the middle of the screen edge, where a thumb reaches without
+     bending when the phone is held in one hand. Every button keeps its own slot on every level, so nothing moves under the thumb. */
   body:not([data-btn="bottom"]) .actions {
-    align-self: end; min-height: 0; height: min(100% - 2.25rem, 4 * 4.25rem + 3 * .75rem); margin-bottom: 2.25rem;
+    align-self: center; min-height: 0; height: min(100%, 4 * 4.25rem + 3 * .75rem);
     grid-auto-flow: row; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: .75rem;
   }
   body:not([data-btn="bottom"]) .actions button { min-height: 0; font-size: 1.05rem; }

@@ -158,8 +158,7 @@
   dialog h2 { margin: 0 0 1rem; font-size: 1.2rem; outline: 0; } /* takes focus on open, so no button shows a focus ring */
   dialog label, dialog .lab { display: grid; gap: .3rem; margin-bottom: .6rem; color: var(--muted); font-size: .9rem; }
   dialog select { font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
-  dialog form button { width: 100%; }
-  #reset { width: 100%; min-height: 2.75rem; margin-bottom: .75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  #reset { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   #peek {
     grid-area: peek; width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted);
     -webkit-tap-highlight-color: transparent; /* iOS draws a dark box over a held button otherwise */
@@ -284,7 +283,6 @@
     </select>
   </label>
   <button id="reset" type="button"></button>
-  <form method="dialog"><button>Done</button></form>
 </dialog>
 
 <dialog id="stats" aria-labelledby="stats-title">
@@ -752,8 +750,12 @@ function showStats(sel = dayKey()) {
   for (const b of document.querySelectorAll('[data-day]')) b.onclick = () => showStats(b.dataset.day); // tap a day to read its numbers
 }
 $('progress').onclick = () => { showStats(); $('stats').showModal(); };
-// No Done button: a tap anywhere outside the panel closes it (Escape and the screen-reader dismiss gesture still work).
-$('stats').onclick = e => { const b = $('stats').getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) $('stats').close(); };
+// No Done buttons: a tap anywhere outside a panel closes it (Escape and the screen-reader dismiss gesture still work).
+// A tap on the backdrop arrives at the dialog itself; the target check keeps out clicks a select's own list reports.
+for (const d of document.querySelectorAll('dialog')) d.onclick = e => {
+  const b = d.getBoundingClientRect();
+  if (e.target === d && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) d.close();
+};
 applySettings();
 $('reset').onclick = () => { st.score = 0; save(); render(); };
 addEventListener('keydown', e => {

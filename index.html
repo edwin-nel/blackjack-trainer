@@ -79,6 +79,10 @@
   .kind { display: grid; grid-template-columns: 5.5rem 1fr 6.5rem; align-items: center; gap: .5rem; color: var(--ink); }
   .kind span:last-child { text-align: right; color: var(--muted); }
   #stats-body .lab:last-child { margin-bottom: 0; }
+  #intro p { margin: 0 0 .75rem; color: var(--muted); font-size: .9rem; }
+  #intro p:last-child { margin: .25rem 0 0; }
+  #intro button { width: 100%; margin-bottom: .5rem; padding: .6rem .9rem; display: grid; gap: .1rem; text-align: left; font-weight: 400; font-size: .9rem; }
+  #intro b { font-size: 1.05rem; }
   .kind i { display: block; height: .5rem; border-radius: 0 4px 4px 0; background: var(--muted); }
   #progress b { color: var(--ink); font-size: 1.05rem; }
   #gear { min-height: 0; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; display: grid; place-items: center; background: transparent; color: var(--ink); }
@@ -285,6 +289,15 @@
   <button id="reset" type="button"></button>
 </dialog>
 
+<dialog id="intro" aria-labelledby="intro-title">
+  <h2 id="intro-title" tabindex="-1" autofocus>Learn blackjack strategy, one step at a time</h2>
+  <p>You get a hand, you pick the play, and you see at once whether it was right and why. Pick where to start:</p>
+  <button data-intro="1"><b>1 · Basics</b>Hit or stand on plain totals. Start here if you are new.</button>
+  <button data-intro="2"><b>2 · Double</b>Adds doubling your bet on strong hands.</button>
+  <button data-intro="3"><b>3 · Soft</b>Adds hands with an ace that counts as 11.</button>
+  <button data-intro="4"><b>4 · Pairs</b>Adds splitting a pair into two hands.</button>
+  <p>Every level includes the ones before it. Change level any time under the gear, top right.</p>
+</dialog>
 <dialog id="stats" aria-labelledby="stats-title">
   <h2 id="stats-title" tabindex="-1" autofocus>Progress</h2>
   <div id="stats-body"></div>
@@ -759,7 +772,7 @@ for (const d of document.querySelectorAll('dialog')) d.onclick = e => {
 applySettings();
 $('reset').onclick = () => { st.score = 0; save(); render(); };
 addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || $('settings').open || $('stats').open) return; // no answering behind the settings panel
+  if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return; // no answering behind the settings panel
   const k = e.key.toLowerCase();
   if (k === 'c') return peek(true); // hold C to see the chart
   if (e.target.id === 'peek') return; // Space/Enter on the chart button toggle it
@@ -768,6 +781,10 @@ addEventListener('keydown', e => {
 });
 
 deal();
+// First run only: a screen that explains the four levels and lets you pick one. Closing it any way counts as seen.
+for (const b of document.querySelectorAll('[data-intro]')) b.onclick = () => { st.level = +b.dataset.intro; deal(); $('intro').close(); };
+$('intro').onclose = () => { st.seen = true; save(); };
+if (!st.seen) $('intro').showModal();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // fails on file://, which is fine
 </script>
 </body>

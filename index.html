@@ -19,16 +19,17 @@
     --ok: #bbf7d0; --bad: #fecaca; --btn: #f4f1e8; --btn-ink: #0c3a1f;
   }
   * { box-sizing: border-box; }
-  html { background: var(--felt-dark); }
+  /* --app-h is the app's height. The script raises it on iOS home-screen apps whose viewport is reported too short. */
+  html { background: var(--felt-dark); --app-h: 100dvh; overflow: hidden; }
   body {
-    margin: 0; min-height: 100dvh; display: grid; justify-items: center;
+    margin: 0; min-height: var(--app-h); display: grid; justify-items: center;
     background: radial-gradient(circle at 50% 30%, var(--felt), var(--felt-dark));
     color: var(--ink); font: 1rem/1.4 system-ui, sans-serif;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; /* it's an app: no text selection or long-press menu */
   }
   main {
     /* Full-height column: levels at the top, cards in the middle, buttons pinned to the bottom by your thumb. */
-    width: 100%; max-width: 26rem; min-height: 100dvh; display: flex; flex-direction: column; gap: 1.25rem;
+    width: 100%; max-width: 26rem; min-height: var(--app-h); display: flex; flex-direction: column; gap: 1.25rem;
     padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
   button { touch-action: manipulation; } /* no double-tap zoom on fast answers */
@@ -50,12 +51,12 @@
   .label { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; }
   .label b { color: var(--ink); font-size: 1.1rem; }
   /* --cw is the card width; everything on a card scales from it. It shrinks on short screens so nothing scrolls. */
-  .cards { --cw: clamp(4rem, 11dvh, 5.6rem); display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; min-height: calc(var(--cw) * 1.4); }
+  .cards { --cw: clamp(4rem, calc(var(--app-h) * .11), 5.6rem); display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; min-height: calc(var(--cw) * 1.4); }
   #player { gap: .6rem 1.5rem; }
   .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
   .hand.waiting { opacity: .45; }
   /* Split hands and long hands use smaller cards so they still fit a phone. */
-  .cards.small { --cw: clamp(2.8rem, 7dvh, 3.6rem); }
+  .cards.small { --cw: clamp(2.8rem, calc(var(--app-h) * .07), 3.6rem); }
   .small .card { border-radius: .45rem; }
   .small, .small .hand { gap: .35rem; }
   #player.small { gap: .35rem 1.2rem; }
@@ -96,30 +97,32 @@
   body:not([data-btn="bottom"]) [data-a=D] { order: -1; }
   body:not([data-btn="bottom"]) [data-a=P] { order: -2; }
   /* Less width beside the button column, so cards also scale from the screen width: three must still fit across. */
-  body:not([data-btn="bottom"]) .cards { --cw: clamp(3.2rem, min(11dvh, 20vw), 4.9rem); }
-  body:not([data-btn="bottom"]) .cards.small { --cw: clamp(2.6rem, min(7dvh, 12vw), 3.4rem); }
+  body:not([data-btn="bottom"]) .cards { --cw: clamp(3.2rem, min(calc(var(--app-h) * .11), 20vw), 4.9rem); }
+  body:not([data-btn="bottom"]) .cards.small { --cw: clamp(2.6rem, min(calc(var(--app-h) * .07), 12vw), 3.4rem); }
   dialog {
     width: min(22rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--muted); border-radius: 1rem;
     background: var(--felt-dark); color: var(--ink);
   }
   dialog::backdrop { background: rgb(0 0 0 / .6); }
-  dialog h2 { margin: 0 0 1rem; font-size: 1.2rem; }
+  dialog h2 { margin: 0 0 1rem; font-size: 1.2rem; outline: 0; } /* takes focus on open, so no button shows a focus ring */
   dialog label, dialog .lab { display: grid; gap: .35rem; margin-bottom: 1rem; color: var(--muted); font-size: .9rem; }
   dialog select { font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
   dialog form button { width: 100%; }
   #reset { width: 100%; min-height: 2.75rem; margin-bottom: .75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   #peek {
     width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted);
+    -webkit-tap-highlight-color: transparent; /* iOS draws a dark box over a held button otherwise */
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; /* a long press must not select, pop a menu or scroll */
   }
   #chart {
-    position: fixed; inset: 0; z-index: 1; pointer-events: none; background: var(--felt-dark);
+    position: fixed; inset: 0 0 auto; height: var(--app-h); z-index: 1; pointer-events: none; background: var(--felt-dark);
     display: grid; place-items: start center; padding: max(.5rem, env(safe-area-inset-top)) .5rem 0;
   }
   /* Sized from the screen height so all 34 rows of the full chart fit without scrolling. */
-  #chart table { width: min(100%, 24rem); table-layout: fixed; border-collapse: collapse; text-align: center; font-size: min(.85rem, calc((100dvh - 8rem) / 50)); line-height: 1.35; }
+  #chart table { width: min(100%, 26rem); table-layout: fixed; border-collapse: collapse; text-align: center; font-size: min(1rem, calc((var(--app-h) - 8rem) / 50)); line-height: 1.35; }
   #chart th { font-weight: 600; color: var(--muted); }
-  #chart col.first { width: 4.3em; } /* room for "Dealer" and "10,10" */
+  #chart col.first { width: 16%; } /* room for "Dealer" and "10,10"; a percentage, since Safari ignores em widths on <col> */
+  #chart col + col { width: 8.4%; }
   #chart th.sec { text-align: left; color: var(--ink); padding-top: .3em; }
   #chart td { border: 1px solid var(--felt-dark); font-weight: 700; color: var(--black); }
   #chart td.H { background: #fca5a5; }
@@ -158,7 +161,7 @@
 </main>
 <div id="chart" hidden></div>
 <dialog id="settings" aria-labelledby="set-title">
-  <h2 id="set-title">Settings</h2>
+  <h2 id="set-title" tabindex="-1" autofocus>Settings</h2>
   <div class="lab">Level
     <div class="levels" role="group" aria-label="Level">
       <button data-level="1">Basics</button>
@@ -192,6 +195,14 @@
 
 <script>
 'use strict';
+// Some iOS versions give a home-screen app a viewport that is shorter than the screen by the height of the status
+// bar, leaving a dead band at the bottom. navigator.standalone exists only on iOS, so nothing else is affected.
+function fitScreen() {
+  const short = navigator.standalone && matchMedia('(orientation: portrait)').matches && screen.height > innerHeight;
+  document.documentElement.style.setProperty('--app-h', short ? screen.height + 'px' : '100dvh');
+}
+fitScreen();
+addEventListener('resize', fitScreen);
 // Rules assumed: 4–8 decks, dealer stands on soft 17.
 // Levels 1–2 deal hard two-card hands only (no aces, no pairs), so nothing has to be unlearned later.
 // Level 3 adds soft hands (ace + 2..9). Level 4 adds pairs and Split.
@@ -484,7 +495,7 @@ function chartHtml() {
   let anyWeak = false;
   // Each section is: its title, then the dealer's cards, then the hands.
   const dealerRow = `<tr><th>Dealer</th>${ups.map(u => `<th scope="col">${u === 11 ? 'A' : u}</th>`).join('')}</tr>`;
-  let html = `<table><colgroup><col class="first"></colgroup>`;
+  let html = `<table><colgroup><col class="first"><col span="10"></colgroup>`;
   const section = (title, rows) => {
     html += `<tr><th class="sec" colspan="11">${title}</th></tr>${dealerRow}`;
     for (const [label, key, t, soft, pair] of rows) html += `<tr><th scope="row">${label}</th>${ups.map(u => {

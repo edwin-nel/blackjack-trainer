@@ -129,12 +129,14 @@
   body:not([data-btn="bottom"]) :is([data-a=S], #next) { grid-row: 4; }
   body[data-peek="tap"] #chart { pointer-events: auto; } /* a tap anywhere on the open chart closes it, and can't reach an answer button underneath */
   dialog {
+    /* Never taller than the screen between the status bar and the home bar; it scrolls inside if it has to. */
+    max-height: calc(var(--app-h) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1rem);
     width: min(22rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--muted); border-radius: 1rem;
     background: var(--felt-dark); color: var(--ink);
   }
   dialog::backdrop { background: rgb(0 0 0 / .6); }
   dialog h2 { margin: 0 0 1rem; font-size: 1.2rem; outline: 0; } /* takes focus on open, so no button shows a focus ring */
-  dialog label, dialog .lab { display: grid; gap: .35rem; margin-bottom: 1rem; color: var(--muted); font-size: .9rem; }
+  dialog label, dialog .lab { display: grid; gap: .3rem; margin-bottom: .6rem; color: var(--muted); font-size: .9rem; }
   dialog select { font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
   dialog form button { width: 100%; }
   #reset { width: 100%; min-height: 2.75rem; margin-bottom: .75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
@@ -216,6 +218,18 @@
       <option value="8">8 decks</option>
     </select>
   </label>
+  <label>Dealer on soft 17
+    <select data-set="soft17">
+      <option value="s">Stands</option>
+      <option value="h">Hits</option>
+    </select>
+  </label>
+  <label>Double after a split
+    <select data-set="das">
+      <option value="yes">Allowed</option>
+      <option value="no">Not allowed</option>
+    </select>
+  </label>
   <label>Answer buttons
     <select data-set="btn">
       <option value="bottom">Along the bottom</option>
@@ -260,62 +274,66 @@ function fitScreen() {
 }
 fitScreen();
 addEventListener('resize', fitScreen);
-// Rules assumed: dealer stands on soft 17, double after split allowed, no resplitting, no surrender.
-// The chart depends on the shoe: n is the number of decks, and 1 and 2 decks each change a few doubles and splits.
-// Every table (1 to 8 decks) was checked cell by cell against exact expected values computed for that shoe and
+// Rules: no resplitting, no surrender. Settings choose the rest: n = decks in the shoe, h17 = dealer hits soft 17
+// (else stands), das = double after split allowed. 1 and 2 decks each change a few doubles and splits.
+// Every table (1 to 8 decks, each with all four rule combinations) was checked cell by cell against exact expected values computed for that shoe and
 // these rules (tools/strategy-ev.js), weighted over the two-card hands that make each total. 3 to 8 decks all give the same chart.
 // Levels 1–2 deal hard two-card hands only (no aces, no pairs), so nothing has to be unlearned later.
 // Level 3 adds soft hands (ace + 2..9). Level 4 adds pairs and Split.
 
 // up = dealer upcard value, 2..11 (11 = ace). Returns 'H' | 'S' | 'D'.
 // v = value of each card in the pair (11 = ace). Assumes double after split is allowed.
-function split(v, up, n) {
+function split(v, up, n, das = true) {
   return v === 11 || v === 8 ? true
     : v === 9 ? up <= 9 && up !== 7
-    : v === 7 ? up <= (n <= 2 ? 8 : 7)
-    : v === 6 ? up <= (n <= 2 ? 7 : 6)
-    : v === 4 ? up <= 6 && up >= (n === 1 ? 4 : 5)
-    : v <= 3 ? up <= (n === 1 && v === 3 ? 8 : 7)
+    : v === 7 ? up <= (n <= 2 && das ? 8 : 7)
+    : v === 6 ? up <= (n <= 2 && das ? 7 : 6) && up >= (das || n <= 2 ? 2 : 3)
+    : v === 4 ? das && up <= 6 && up >= (n === 1 ? 4 : 5)
+    : v === 3 ? (das ? up <= (n === 1 ? 8 : 7) : up >= 4 && up <= 7)
+    : v === 2 ? up <= 7 && up >= (das ? 2 : n === 1 ? 3 : 4)
     : false; // 10s and 5s
 }
 
 // pair = value of each card when splitting is on offer, else falsy. Returns 'H' | 'S' | 'D' | 'P'.
-function best(total, up, canDouble, soft, pair, n) {
-  if (pair && split(pair, up, n)) return 'P';
+function best(total, up, canDouble, soft, pair, n, h17, das) {
+  if (pair && split(pair, up, n, das)) return 'P';
   if (pair === 7 && up === 10 && n === 1) return 'S'; // two of the four 7s that would make 21 are already in your hand
   if (soft) {
-    if (total >= 20 || (total === 19 && !(n === 1 && up === 6 && canDouble))) return 'S';
-    const lo = total === 19 ? 6 : total === 18 ? 3 : total === 17 ? (n === 1 ? 2 : 3) : total >= 15 || n === 1 ? 4 : 5; // double against lo..6
+    const hit17 = h17 && n >= 2; // in a single deck the dealer hitting soft 17 changes only A,7 against an ace
+    if (total >= 20 || (total === 19 && !((n === 1 || hit17) && up === 6 && canDouble))) return 'S';
+    const lo = total === 19 ? 6 : total === 18 ? (hit17 ? 2 : 3) : total === 17 ? (n === 1 ? 2 : 3)
+      : total >= 15 || n === 1 || (total === 14 && n === 2 && h17) ? 4 : 5; // double against lo..6
     if (up >= lo && up <= 6) return canDouble ? 'D' : total === 18 ? 'S' : 'H';
-    return total === 18 && (up <= 8 || (n === 1 && up === 11)) ? 'S' : 'H';
+    return total === 18 && (up <= 8 || (n === 1 && !h17 && up === 11)) ? 'S' : 'H';
   }
   if (total >= 17) return 'S';
   if (total >= 13) return up <= 6 ? 'S' : 'H';
   if (total === 12) return up >= 4 && up <= 6 ? 'S' : 'H';
-  const dbl = total === 11 ? up <= 10 || n === 1 : total === 10 ? up <= 9
+  const dbl = total === 11 ? up <= 10 || n === 1 || h17 : total === 10 ? up <= 9
     : total === 9 ? up <= 6 && up >= (n <= 2 ? 2 : 3) : total === 8 && n === 1 && (up === 5 || up === 6);
   return dbl && canDouble ? 'D' : 'H';
 }
 
-function why(total, up, canDouble, soft, pair, nd) { // nd = decks in the shoe
+function why(total, up, canDouble, soft, pair, nd, h17, das = true) { // nd = decks in the shoe
   const n = up === 11 ? 'ace' : up;
   if (pair) {
-    const rest = why(total, up, canDouble, false, 0, nd); // the reason for playing it as a plain hard total
+    const rest = why(total, up, canDouble, false, 0, nd, h17); // the reason for playing it as a plain hard total
     if (pair === 11) return `Two aces together are a poor 12, but each one is a great start on its own. Always split aces.`;
     if (pair === 8) return `16 is the worst hand in blackjack, and two hands starting with 8 are much better. Always split 8s.`;
     if (pair === 10) return `20 is nearly unbeatable. Never split tens.`;
     if (pair === 5) return `Never split 5s, because 10 is a great starting total. ${rest}`;
-    if (split(pair, up, nd)) return pair === 9
+    if (split(pair, up, nd, das)) return pair === 9
       ? `Against the dealer's ${n}, two hands starting with 9 win more than standing on 18.`
       : `${up >= 7 ? `Even against the dealer's ${up}` : `The dealer's ${n} is weak, so`} two hands starting with ${pair} beat one poor ${total}.`;
     if (pair === 9) return up === 7
       ? `The dealer's 7 probably makes 17, and your 18 already beats that. Stand.`
       : `Splitting would put more money up against a strong ${n}. Stand on 18.`;
-    if (pair === 4) return `8 is a better start than two hands of 4 unless the dealer shows a ${nd === 1 ? '4, ' : ''}5 or 6. ${rest}`;
-    if (best(total, up, canDouble, soft, pair, nd) === 'S') return `In a single deck your two 7s leave only two more to make 21, so a hit helps less. Stand.`;
-    return `The dealer's ${n} is too strong to split against. ${rest}`;
+    if (pair === 4) return `8 is a better start than two hands of 4${das ? ` unless the dealer shows a ${nd === 1 ? '4, ' : ''}5 or 6` : ` when you can't double after splitting`}. ${rest}`;
+    if (best(total, up, canDouble, soft, pair, nd, h17, das) === 'S') return `In a single deck your two 7s leave only two more to make 21, so a hit helps less. Stand.`;
+    return (up <= 6 ? `Splitting ${pair}s against the dealer's ${n} doesn't pay${das ? '' : ` when you can't double afterwards`}.`
+      : `The dealer's ${n} is too strong to split against.`) + ` ${rest}`;
   }
-  const a = best(total, up, canDouble, soft, 0, nd);
+  const a = best(total, up, canDouble, soft, 0, nd, h17);
   if (soft) {
     if (a === 'D') return `The dealer's ${n} is weak and a soft hand can't bust on one card, so double your bet.`;
     if (a === 'S') return total >= 19
@@ -336,7 +354,7 @@ function why(total, up, canDouble, soft, pair, nd) { // nd = decks in the shoe
   return `The dealer's ${n} probably makes 17 or better, so ${total} loses unless you improve it.`;
 }
 
-for (const [t, u, c, want, soft, pair, n] of [
+for (const [t, u, c, want, soft, pair, n, h17, das] of [
   [16, 10, 1, 'H'], [16, 6, 1, 'S'], [13, 2, 1, 'S'], [12, 3, 1, 'H'], [12, 4, 1, 'S'], [12, 7, 1, 'H'],
   [11, 11, 1, 'H'], [11, 10, 1, 'D'], [10, 10, 1, 'H'], [10, 9, 1, 'D'], [9, 2, 1, 'H'], [9, 3, 1, 'D'],
   [9, 7, 1, 'H'], [11, 6, 0, 'H'], [17, 11, 1, 'S'], [8, 6, 1, 'H'],
@@ -354,7 +372,15 @@ for (const [t, u, c, want, soft, pair, n] of [
   [13, 4, 1, 'D', 1, 0, 1], [14, 4, 1, 'D', 1, 0, 1], [17, 2, 1, 'D', 1, 0, 1], [18, 11, 1, 'S', 1, 0, 1],
   [19, 6, 1, 'D', 1, 0, 1], [19, 6, 0, 'S', 1, 0, 1], [8, 4, 1, 'P', 0, 4, 1], [6, 8, 1, 'P', 0, 3, 1],
   [4, 8, 1, 'H', 0, 2, 1], [14, 10, 1, 'S', 0, 7, 1], [14, 10, 1, 'H', 0, 0, 1],
-]) if (best(t, u, c, soft, pair, n) !== want) throw new Error(`strategy self-check failed: ${soft ? 'soft ' : ''}${pair ? 'pair ' : ''}${t} vs ${u}`);
+  // dealer hits soft 17: 6 decks, 2 decks, 1 deck
+  [11, 11, 1, 'D', 0, 0, 6, 1], [18, 2, 1, 'D', 1, 0, 6, 1], [19, 6, 1, 'D', 1, 0, 6, 1], [19, 5, 1, 'S', 1, 0, 6, 1],
+  [14, 4, 1, 'D', 1, 0, 2, 1], [13, 4, 1, 'H', 1, 0, 2, 1], [18, 11, 1, 'H', 1, 0, 1, 1], [18, 2, 1, 'S', 1, 0, 1, 1],
+  // no double after split: 6 decks, 2 decks, 1 deck
+  [4, 3, 1, 'H', 0, 2, 6, 0, 0], [4, 4, 1, 'P', 0, 2, 6, 0, 0], [6, 3, 1, 'H', 0, 3, 6, 0, 0], [8, 5, 1, 'H', 0, 4, 6, 0, 0],
+  [12, 2, 1, 'H', 0, 6, 6, 0, 0], [12, 3, 1, 'P', 0, 6, 6, 0, 0], [12, 2, 1, 'P', 0, 6, 2, 0, 0], [12, 7, 1, 'H', 0, 6, 2, 0, 0],
+  [14, 8, 1, 'H', 0, 7, 2, 0, 0], [4, 3, 1, 'P', 0, 2, 1, 0, 0], [4, 2, 1, 'H', 0, 2, 1, 0, 0], [8, 5, 1, 'D', 0, 4, 1, 0, 0],
+  [6, 8, 1, 'H', 0, 3, 1, 0, 0],
+]) if (best(t, u, c, soft, pair, n, h17, das == null || das) !== want) throw new Error(`strategy self-check failed: ${soft ? 'soft ' : ''}${pair ? 'pair ' : ''}${t} vs ${u}`);
 
 const KEY = 'bj-trainer-v1', WINDOW = 50;
 const NAMES = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split' };
@@ -367,7 +393,7 @@ const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
 let st = { level: 1, hist: {}, miss: {}, score: 0 };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
-st.set = { btn: 'right', cols: 'asc', rows: 'desc', decks: 6, peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
+st.set = { btn: 'right', cols: 'asc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 // cur = the hand in play: { up, upCard, hole, dealer, hands: [{ cards, split, doubled, done }], i, phase, k, at }
@@ -410,7 +436,7 @@ function value(cards) {
 }
 const hand = () => cur.hands[cur.i];
 const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
-const canD = h => st.level >= 2 && h.cards.length === 2; // doubling is for two-card hands, including after a split
+const canD = h => st.level >= 2 && h.cards.length === 2 && !(h.split && st.set.das === 'no'); // doubling is for two-card hands; after a split only if Settings allow it
 // shortcut: a pair made by splitting can't be split again; allow it if resplitting is ever wanted.
 const pairOf = h => st.level >= 4 && h.cards.length === 2 && !h.split && h.cards[0].v === h.cards[1].v ? h.cards[0].v : 0;
 const label = (h, plain) => {
@@ -498,7 +524,7 @@ function answer(a) {
   // 300 ms guard: Next sits where the answer buttons are, so a double tap must not answer the new hand.
   if (cur.phase !== 'ask' || Date.now() - cur.at < 300 || st.level < MIN_LEVEL[a]
     || (a === 'P' && !pairOf(h)) || (a === 'D' && !canD(h))) return;
-  const { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), decks()];
+  const { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), ...rules()];
   cur.last = spot(h); // remembered before the answer is played, so the chart can still mark it after the hand ends
   const want = best(...args), ok = a === want;
   const hist = st.hist[st.level] ||= [];
@@ -507,7 +533,7 @@ function answer(a) {
   // Learn from every decision whose answer is the same on two cards, so the hand can be dealt again as an opener.
   // (After a hit you can't double, so "hit 11" there teaches nothing about the two-card 11.)
   const p = pairOf(h), k = `${st.level}:${p ? 'p' + p : (soft ? 's' : '') + total}:${cur.up}`;
-  if (best(total, cur.up, st.level >= 2, soft, p, decks()) === want) {
+  if (best(total, cur.up, st.level >= 2, soft, p, ...rules()) === want) {
     const m = ok ? (st.miss[k] || 0) - 1 : 3; // a miss comes back until it has been answered right three times
     if (m > 0) st.miss[k] = m; else delete st.miss[k];
   }
@@ -546,8 +572,9 @@ function play(a) {
 
 function finish() {
   const d = [cur.upCard, cur.hole];
-  // Dealer draws to 17 and stands on soft 17; no need to draw if every hand already bust.
-  if (cur.hands.some(x => value(x.cards).total <= 21)) while (value(d).total < 17) d.push(draw());
+  // Dealer draws to 17, and on a soft 17 too if Settings say so; no need to draw if every hand already bust.
+  const more = () => { const v = value(d); return v.total < 17 || (v.total === 17 && v.soft && st.set.soft17 === 'h'); };
+  if (cur.hands.some(x => value(x.cards).total <= 21)) while (more()) d.push(draw());
   cur.dealer = d;
   cur.phase = 'over';
   cur.at = Date.now();
@@ -569,6 +596,7 @@ function finish() {
 }
 
 // The chart's lowest hard row gathers the totals that are always hit: 5 to 8, or 5 to 7 in a single deck, where 8 can double.
+const rules = () => [decks(), st.set.soft17 === 'h', st.set.das !== 'no']; // the last three arguments of best() and why()
 const lowRow = () => decks() === 1 ? 7 : 8;
 // Where a hand sits in the chart, and whether doubling is still on offer there.
 const spot = h => {
@@ -590,7 +618,7 @@ function chartHtml() {
     count += rows.length + 2;
     html += `<tr><th class="sec" colspan="11">${title}</th></tr>${dealerRow}`;
     for (const [label, key, t, soft, pair] of rows) html += `<tr><th scope="row">${label}</th>${ups.map(u => {
-      const a = best(t, u, dbl, soft, pair, decks());
+      const a = best(t, u, dbl, soft, pair, ...rules());
       used.add(a);
       const keys = key === 'h17' ? [17, 18, 19] : key === `h${lo}` ? [5, 6, 7, 8].slice(0, lo - 4) : [key.replace('h', '')];
       const weak = keys.some(f => st.miss[`${st.level}:${f}:${u}`]);
@@ -604,7 +632,8 @@ function chartHtml() {
   if (st.level >= 3) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
   if (st.level >= 4) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
   const notes = ['HSDP'.split('').filter(a => used.has(a)).map(a => `${mark(a)} = ${NAMES[a]}`).join(' · '),
-    decks() <= 2 && `Chart for ${decks() === 1 ? 'a single deck' : '2 decks'}.`,
+    [decks() <= 2 && (decks() === 1 ? 'Single deck' : '2 decks'), st.set.soft17 === 'h' && 'Dealer hits soft 17',
+      st.level >= 4 && st.set.das === 'no' && 'No double after split'].filter(Boolean).join(' · '),
     st.level >= 2 && !dbl && 'No doubling after a hit, so this chart leaves Double out.',
     anyWeak && '◥ marks a hand you missed and are still practising.'].filter(Boolean);
   // --rows: every table row plus the lines of notes, so the stylesheet can make them all fit the screen.

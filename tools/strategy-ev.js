@@ -1,13 +1,13 @@
-// Exact expected-value basic strategy for a finite shoe: node tools/strategy-ev.js <decks> prints the best play for every hand.
-// The charts in index.html were checked against this. Rules: S17, DAS, no resplit, split aces get one card, dealer peeks.
-const N = +process.argv[2] || 1;
+// Exact expected-value basic strategy for a finite shoe: node tools/strategy-ev.js <decks> [h17] [das] prints the best play for every hand.
+// The charts in index.html were checked against this. Rules: S17 or H17, DAS or not, no resplit, split aces get one card, dealer peeks.
+const N = +process.argv[2] || 1, H17 = process.argv[3] === '1', DAS = process.argv[4] !== '0'; // args: decks, dealer hits soft 17 (1/0), double after split (1/0)
 const dm = new Map(), hm = new Map(), sm = new Map();
 const key = d => d.join(',');
 const tot = d => d.reduce((a, b) => a + b, 0);
 function dealer(d, hard, ace) { // -> probs [17,18,19,20,21,bust]
   const v = ace && hard + 10 <= 21 ? hard + 10 : hard;
   if (v > 21) return [0,0,0,0,0,1];
-  if (v >= 17) { const r = [0,0,0,0,0,0]; r[v - 17] = 1; return r; }
+  if (v >= 17 && !(H17 && ace && hard === 7)) { const r = [0,0,0,0,0,0]; r[v - 17] = 1; return r; }
   const k = key(d) + '|' + hard + (ace ? 'a' : ''); let r = dm.get(k); if (r) return r;
   r = [0,0,0,0,0,0]; const n = tot(d);
   for (let c = 0; c < 10; c++) if (d[c]) { const p = d[c] / n; d[c]--; const s = dealer(d, hard + c + 1, ace || c === 0); d[c]++; for (let i = 0; i < 6; i++) r[i] += p * s[i]; }
@@ -31,7 +31,7 @@ function play(d, hard, ace, up) { // best of hit/stand from here on
 function dbl(d, hard, ace, up) { const n = tot(d); let e = 0; for (let c = 0; c < 10; c++) if (d[c]) { const p = d[c] / n; d[c]--; e += p * stand(d, val(hard + c + 1, ace || c === 0), up); d[c]++; } return 2 * e; }
 function evs(d, hard, ace, up) { return { S: stand(d, val(hard, ace), up), H: hitEV(d, hard, ace, up), D: dbl(d, hard, ace, up) }; }
 function splitEV(d, v, up) { const n = tot(d); let e = 0; for (let c = 0; c < 10; c++) if (d[c]) { const p = d[c] / n; d[c]--; const hard = v + 1 + c + 1, ace = v === 0 || c === 0;
-  e += p * (v === 0 ? stand(d, val(hard, ace), up) : Math.max(...Object.values(evs(d, hard, ace, up)))); d[c]++; } return 2 * e; }
+  e += p * (v === 0 ? stand(d, val(hard, ace), up) : Math.max(...Object.values(evs(d, hard, ace, up)).slice(0, DAS ? 3 : 2))); d[c]++; } return 2 * e; }
 const full = () => [4,4,4,4,4,4,4,4,4,16].map(x => x * N);
 const out = {};
 for (let up = 0; up < 10; up++) for (let a = 0; a < 10; a++) for (let b = a; b < 10; b++) {

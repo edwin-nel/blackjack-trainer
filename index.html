@@ -120,13 +120,16 @@
        The box runs from the top of the table (3.5rem is the top line and its gap) to one button and half a gap
        below the middle, and the buttons sit at its bottom. */
     align-self: start; min-height: 0; height: min(100%, var(--app-h) / 2 - max(.75rem, env(safe-area-inset-top)) - 3.5rem + 4.625rem);
-    grid-auto-flow: row; grid-template-rows: repeat(4, minmax(0, 4.25rem)); align-content: end; gap: .75rem;
+    grid-auto-flow: row; grid-template-rows: repeat(5, minmax(0, 4.25rem)); align-content: end; gap: .75rem;
   }
   body:not([data-btn="bottom"]) .actions button { min-height: 0; font-size: 1.05rem; }
-  body:not([data-btn="bottom"]) [data-a=P] { grid-row: 1; }
-  body:not([data-btn="bottom"]) [data-a=D] { grid-row: 2; }
-  body:not([data-btn="bottom"]) [data-a=H] { grid-row: 3; }
-  body:not([data-btn="bottom"]) :is([data-a=S], #next) { grid-row: 4; }
+  /* Surrender, when Settings allow it, takes a fifth slot on top, so the other four stay where they are. */
+  body:not([data-btn="bottom"]) [data-a=R] { grid-row: 1; }
+  main .actions [data-a=R] { font-size: .8rem; padding: 0; } /* the long word must not widen its button, in any layout */
+  body:not([data-btn="bottom"]) [data-a=P] { grid-row: 2; }
+  body:not([data-btn="bottom"]) [data-a=D] { grid-row: 3; }
+  body:not([data-btn="bottom"]) [data-a=H] { grid-row: 4; }
+  body:not([data-btn="bottom"]) :is([data-a=S], #next) { grid-row: 5; }
   body[data-peek="tap"] #chart { pointer-events: auto; } /* a tap anywhere on the open chart closes it, and can't reach an answer button underneath */
   dialog {
     /* Never taller than the screen between the status bar and the home bar; it scrolls inside if it has to. */
@@ -167,6 +170,7 @@
   #chart td.S { background: #fde047; }
   #chart td.D { background: #93c5fd; }
   #chart td.P { background: #86efac; }
+  #chart td.R { background: #e5e7eb; }
   #chart td.cur { outline: 3px solid #fff; outline-offset: -1px; box-shadow: inset 0 0 0 3px var(--black); }
   #chart td.weak { background-image: linear-gradient(225deg, var(--black) 0 .5em, transparent .5em); } /* dark corner flag */
   #chart caption { caption-side: bottom; color: var(--muted); line-height: var(--rh); }
@@ -191,6 +195,7 @@
     <button data-a="S">Stand</button>
     <button data-a="D">Double</button>
     <button data-a="P">Split</button>
+    <button data-a="R">Surrender</button>
     <button id="next" hidden>New hand</button>
   </div>
   <button id="peek" aria-expanded="false" aria-controls="chart">Hold to see the chart</button>
@@ -228,6 +233,12 @@
     <select data-set="das">
       <option value="yes">Allowed</option>
       <option value="no">Not allowed</option>
+    </select>
+  </label>
+  <label>Surrender (give up for half the bet)
+    <select data-set="sur">
+      <option value="no">Not allowed</option>
+      <option value="yes">Allowed</option>
     </select>
   </label>
   <label>Answer buttons
@@ -274,7 +285,7 @@ function fitScreen() {
 }
 fitScreen();
 addEventListener('resize', fitScreen);
-// Rules: no resplitting, no surrender. Settings choose the rest: n = decks in the shoe, h17 = dealer hits soft 17
+// Rules: no resplitting. Settings choose the rest: late surrender (first two cards only, not after a split), n = decks in the shoe, h17 = dealer hits soft 17
 // (else stands), das = double after split allowed. 1 and 2 decks each change a few doubles and splits.
 // Every table (1 to 8 decks, each with all four rule combinations) was checked cell by cell against exact expected values computed for that shoe and
 // these rules (tools/strategy-ev.js), weighted over the two-card hands that make each total. 3 to 8 decks all give the same chart.
@@ -294,8 +305,20 @@ function split(v, up, n, das = true) {
     : false; // 10s and 5s
 }
 
-// pair = value of each card when splitting is on offer, else falsy. Returns 'H' | 'S' | 'D' | 'P'.
-function best(total, up, canDouble, soft, pair, n, h17, das) {
+// Late surrender: true where losing half the bet beats every other play.
+function giveUp(total, up, soft, pair, n, h17, das = true) {
+  if (soft) return false;
+  if (pair) return pair === 8 ? up === 11 && h17 && n >= 2 && !(n === 2 && das)
+    : pair === 7 && n === 1 && (up === 10 || (up === 11 && h17));
+  return total === 16 ? up >= (n >= 4 ? 9 : 10)
+    : total === 15 ? (up === 10 && n >= 2) || (up === 11 && h17)
+    : total === 17 && up === 11 && h17;
+}
+
+// pair = value of each card when splitting is on offer, else falsy. sur = surrender is on offer now.
+// Returns 'H' | 'S' | 'D' | 'P' | 'R'.
+function best(total, up, canDouble, soft, pair, n, h17, das, sur) {
+  if (sur && giveUp(total, up, soft, pair, n, h17, das)) return 'R';
   if (pair && split(pair, up, n, das)) return 'P';
   if (pair === 7 && up === 10 && n === 1) return 'S'; // two of the four 7s that would make 21 are already in your hand
   if (soft) {
@@ -314,8 +337,10 @@ function best(total, up, canDouble, soft, pair, n, h17, das) {
   return dbl && canDouble ? 'D' : 'H';
 }
 
-function why(total, up, canDouble, soft, pair, nd, h17, das = true) { // nd = decks in the shoe
+function why(total, up, canDouble, soft, pair, nd, h17, das = true, sur) { // nd = decks in the shoe
   const n = up === 11 ? 'ace' : up;
+  if (best(total, up, canDouble, soft, pair, nd, h17, das, sur) === 'R')
+    return `${total} against the dealer's ${n} loses so often that giving up half your bet costs less than playing on.`;
   if (pair) {
     const rest = why(total, up, canDouble, false, 0, nd, h17); // the reason for playing it as a plain hard total
     if (pair === 11) return `Two aces together are a poor 12, but each one is a great start on its own. Always split aces.`;
@@ -354,7 +379,7 @@ function why(total, up, canDouble, soft, pair, nd, h17, das = true) { // nd = de
   return `The dealer's ${n} probably makes 17 or better, so ${total} loses unless you improve it.`;
 }
 
-for (const [t, u, c, want, soft, pair, n, h17, das] of [
+for (const [t, u, c, want, soft, pair, n, h17, das, sur] of [
   [16, 10, 1, 'H'], [16, 6, 1, 'S'], [13, 2, 1, 'S'], [12, 3, 1, 'H'], [12, 4, 1, 'S'], [12, 7, 1, 'H'],
   [11, 11, 1, 'H'], [11, 10, 1, 'D'], [10, 10, 1, 'H'], [10, 9, 1, 'D'], [9, 2, 1, 'H'], [9, 3, 1, 'D'],
   [9, 7, 1, 'H'], [11, 6, 0, 'H'], [17, 11, 1, 'S'], [8, 6, 1, 'H'],
@@ -380,12 +405,17 @@ for (const [t, u, c, want, soft, pair, n, h17, das] of [
   [12, 2, 1, 'H', 0, 6, 6, 0, 0], [12, 3, 1, 'P', 0, 6, 6, 0, 0], [12, 2, 1, 'P', 0, 6, 2, 0, 0], [12, 7, 1, 'H', 0, 6, 2, 0, 0],
   [14, 8, 1, 'H', 0, 7, 2, 0, 0], [4, 3, 1, 'P', 0, 2, 1, 0, 0], [4, 2, 1, 'H', 0, 2, 1, 0, 0], [8, 5, 1, 'D', 0, 4, 1, 0, 0],
   [6, 8, 1, 'H', 0, 3, 1, 0, 0],
-]) if (best(t, u, c, soft, pair, n, h17, das == null || das) !== want) throw new Error(`strategy self-check failed: ${soft ? 'soft ' : ''}${pair ? 'pair ' : ''}${t} vs ${u}`);
+  // surrender on offer (last column)
+  [16, 9, 1, 'R', 0, 0, 6, 0, 1, 1], [16, 9, 1, 'H', 0, 0, 3, 0, 1, 1], [16, 8, 1, 'H', 0, 0, 6, 0, 1, 1], [15, 10, 1, 'R', 0, 0, 6, 0, 1, 1],
+  [15, 10, 1, 'H', 0, 0, 1, 0, 1, 1], [15, 11, 1, 'H', 0, 0, 6, 0, 1, 1], [15, 11, 1, 'R', 0, 0, 6, 1, 1, 1], [17, 11, 1, 'R', 0, 0, 6, 1, 1, 1],
+  [17, 11, 1, 'S', 0, 0, 6, 0, 1, 1], [16, 11, 1, 'R', 0, 8, 6, 1, 1, 1], [16, 11, 1, 'P', 0, 8, 6, 0, 1, 1], [16, 11, 1, 'P', 0, 8, 2, 1, 1, 1],
+  [16, 11, 1, 'R', 0, 8, 2, 1, 0, 1], [14, 10, 1, 'R', 0, 7, 1, 0, 1, 1], [14, 10, 1, 'H', 0, 7, 6, 0, 1, 1], [16, 10, 1, 'H', 0, 0, 6, 0, 1, 0],
+]) if (best(t, u, c, soft, pair, n, h17, das == null || das, sur) !== want) throw new Error(`strategy self-check failed: ${soft ? 'soft ' : ''}${pair ? 'pair ' : ''}${t} vs ${u}`);
 
 const KEY = 'bj-trainer-v1', WINDOW = 50;
-const NAMES = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split' };
+const NAMES = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split', R: 'Surrender' };
 const mark = a => a === 'P' ? '/' : a; // the chart prints a split as "/", so S only ever means Stand
-const MIN_LEVEL = { H: 1, S: 1, D: 2, P: 4 };
+const MIN_LEVEL = { H: 1, S: 1, D: 2, P: 4, R: 2 };
 const SUITS = [['♠', 'spades'], ['♥', 'hearts'], ['♦', 'diamonds'], ['♣', 'clubs']];
 const RANKS = ['A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'];
 const $ = id => document.getElementById(id);
@@ -393,7 +423,7 @@ const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
 let st = { level: 1, hist: {}, miss: {}, score: 0 };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
-st.set = { btn: 'right', cols: 'asc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
+st.set = { btn: 'right', cols: 'asc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 // cur = the hand in play: { up, upCard, hole, dealer, hands: [{ cards, split, doubled, done }], i, phase, k, at }
@@ -436,6 +466,8 @@ function value(cards) {
 }
 const hand = () => cur.hands[cur.i];
 const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
+const surOn = () => st.level >= 2 && st.set.sur === 'yes';
+const canR = h => surOn() && h.cards.length === 2 && !h.split; // surrender is for your first two cards only
 const canD = h => st.level >= 2 && h.cards.length === 2 && !(h.split && st.set.das === 'no'); // doubling is for two-card hands; after a split only if Settings allow it
 // shortcut: a pair made by splitting can't be split again; allow it if resplitting is ever wanted.
 const pairOf = h => st.level >= 4 && h.cards.length === 2 && !h.split && h.cards[0].v === h.cards[1].v ? h.cards[0].v : 0;
@@ -510,9 +542,10 @@ function render() {
     : `You have <b>${label(hand())}</b>` + (multi ? ` · hand ${cur.i + 1} of ${cur.hands.length}` : '');
 
   const ask = cur.phase === 'ask';
-  for (const b of document.querySelectorAll('[data-a]')) b.hidden = !ask || st.level < MIN_LEVEL[b.dataset.a];
+  for (const b of document.querySelectorAll('[data-a]')) b.hidden = !ask || st.level < MIN_LEVEL[b.dataset.a] || (b.dataset.a === 'R' && !surOn());
   document.querySelector('[data-a=D]').disabled = !canD(hand());
   document.querySelector('[data-a=P]').disabled = !pairOf(hand());
+  document.querySelector('[data-a=R]').disabled = !canR(hand());
   $('next').hidden = ask;
   const n = weakSpots().length;
   $('reset').textContent = `Reset score (now ${signed(st.score)})`; // shows the result of pressing it
@@ -523,8 +556,8 @@ function answer(a) {
   const h = hand();
   // 300 ms guard: Next sits where the answer buttons are, so a double tap must not answer the new hand.
   if (cur.phase !== 'ask' || Date.now() - cur.at < 300 || st.level < MIN_LEVEL[a]
-    || (a === 'P' && !pairOf(h)) || (a === 'D' && !canD(h))) return;
-  const { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), ...rules()];
+    || (a === 'P' && !pairOf(h)) || (a === 'D' && !canD(h)) || (a === 'R' && !canR(h))) return;
+  const { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), ...rules(), canR(h)];
   cur.last = spot(h); // remembered before the answer is played, so the chart can still mark it after the hand ends
   const want = best(...args), ok = a === want;
   const hist = st.hist[st.level] ||= [];
@@ -533,7 +566,7 @@ function answer(a) {
   // Learn from every decision whose answer is the same on two cards, so the hand can be dealt again as an opener.
   // (After a hit you can't double, so "hit 11" there teaches nothing about the two-card 11.)
   const p = pairOf(h), k = `${st.level}:${p ? 'p' + p : (soft ? 's' : '') + total}:${cur.up}`;
-  if (best(total, cur.up, st.level >= 2, soft, p, ...rules()) === want) {
+  if (best(total, cur.up, st.level >= 2, soft, p, ...rules(), surOn()) === want) {
     const m = ok ? (st.miss[k] || 0) - 1 : 3; // a miss comes back until it has been answered right three times
     if (m > 0) st.miss[k] = m; else delete st.miss[k];
   }
@@ -559,7 +592,8 @@ function play(a) {
     }));
   } else {
     // Levels 1–2 have not taught soft hands yet, so a hit never turns a low hand soft.
-    if (a !== 'S') h.cards.push(draw(v => st.level >= 3 || v !== 11 || value(h.cards).total > 10));
+    if (a === 'R') h.gaveUp = true;
+    else if (a !== 'S') h.cards.push(draw(v => st.level >= 3 || v !== 11 || value(h.cards).total > 10));
     h.doubled = a === 'D';
     h.done = a !== 'H' || value(h.cards).total >= 21;
   }
@@ -574,7 +608,7 @@ function finish() {
   const d = [cur.upCard, cur.hole];
   // Dealer draws to 17, and on a soft 17 too if Settings say so; no need to draw if every hand already bust.
   const more = () => { const v = value(d); return v.total < 17 || (v.total === 17 && v.soft && st.set.soft17 === 'h'); };
-  if (cur.hands.some(x => value(x.cards).total <= 21)) while (more()) d.push(draw());
+  if (cur.hands.some(x => !x.gaveUp && value(x.cards).total <= 21)) while (more()) d.push(draw());
   cur.dealer = d;
   cur.phase = 'over';
   cur.at = Date.now();
@@ -582,10 +616,12 @@ function finish() {
   $('feedback').innerHTML += '<br>' + cur.hands.map((x, j) => {
     const t = value(x.cards).total;
     // Score: one point a hand, two if doubled. A split is two hands, so it can swing twice as far.
-    const pts = (t > 21 ? -1 : dt > 21 || t > dt ? 1 : t < dt ? -1 : 0) * (x.doubled ? 2 : 1);
+    // A surrender gives up half a point and the hand is not played out.
+    const pts = x.gaveUp ? -.5 : (t > 21 ? -1 : dt > 21 || t > dt ? 1 : t < dt ? -1 : 0) * (x.doubled ? 2 : 1);
     st.score += pts;
     return (cur.hands.length > 1 ? `Hand ${j + 1}: ` : '') + (
-      t > 21 ? `You bust with ${t}.`
+      x.gaveUp ? `You surrender and keep half your bet.`
+      : t > 21 ? `You bust with ${t}.`
       : dt > 21 ? `Dealer busts with ${dt}. You win with ${t}.`
       : t > dt ? `You win, ${t} against ${dt}.`
       : t < dt ? `You lose, ${t} against ${dt}.`
@@ -601,13 +637,13 @@ const lowRow = () => decks() === 1 ? 7 : 8;
 // Where a hand sits in the chart, and whether doubling is still on offer there.
 const spot = h => {
   const { total, soft } = value(h.cards), p = pairOf(h);
-  return { here: p ? `p${p}` : soft ? `s${total}` : `h${Math.min(17, Math.max(lowRow(), total))}`, dbl: canD(h) };
+  return { here: p ? `p${p}` : soft ? `s${total}` : `h${Math.min(17, Math.max(lowRow(), total))}`, dbl: canD(h), sur: canR(h) };
 };
 
 // The chart is built from best(), so it can never disagree with the grading. It shows only what the level teaches.
 function chartHtml() {
   // Mid-hand the chart marks the decision in front of you; once the hand is over it marks the last one you made.
-  const { here, dbl } = cur.phase === 'over' ? cur.last : spot(hand()), ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  const { here, dbl, sur } = cur.phase === 'over' ? cur.last : spot(hand()), ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   if (st.set.cols === 'desc') ups.reverse();
   const used = new Set();
   let anyWeak = false;
@@ -618,7 +654,7 @@ function chartHtml() {
     count += rows.length + 2;
     html += `<tr><th class="sec" colspan="11">${title}</th></tr>${dealerRow}`;
     for (const [label, key, t, soft, pair] of rows) html += `<tr><th scope="row">${label}</th>${ups.map(u => {
-      const a = best(t, u, dbl, soft, pair, ...rules());
+      const a = best(t, u, dbl, soft, pair, ...rules(), sur);
       used.add(a);
       const keys = key === 'h17' ? [17, 18, 19] : key === `h${lo}` ? [5, 6, 7, 8].slice(0, lo - 4) : [key.replace('h', '')];
       const weak = keys.some(f => st.miss[`${st.level}:${f}:${u}`]);
@@ -631,10 +667,12 @@ function chartHtml() {
   section('Your hard total', range(17, lo, t => [t === 17 ? '17+' : t === lo ? `5–${lo}` : t, `h${t}`, t]));
   if (st.level >= 3) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
   if (st.level >= 4) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
-  const notes = ['HSDP'.split('').filter(a => used.has(a)).map(a => `${mark(a)} = ${NAMES[a]}`).join(' · '),
+  const key = 'HSDPR'.split('').filter(a => used.has(a)).map(a => `${mark(a)} = ${NAMES[a]}`);
+  // Five plays don't fit on one line, so the key then takes two.
+  const notes = [...(key.length > 4 ? [key.slice(0, 3), key.slice(3)] : [key]).map(l => l.join(' · ')),
     [decks() <= 2 && (decks() === 1 ? 'Single deck' : '2 decks'), st.set.soft17 === 'h' && 'Dealer hits soft 17',
       st.level >= 4 && st.set.das === 'no' && 'No double after split'].filter(Boolean).join(' · '),
-    st.level >= 2 && !dbl && 'No doubling after a hit, so this chart leaves Double out.',
+    st.level >= 2 && !dbl && `No doubling${surOn() ? ' or surrender' : ''} after a hit, so this chart leaves ${surOn() ? 'them' : 'Double'} out.`,
     anyWeak && '◥ marks a hand you missed and are still practising.'].filter(Boolean);
   // --rows: every table row plus the lines of notes, so the stylesheet can make them all fit the screen.
   return `<table style="--rows:${count + notes.length}"><colgroup><col class="first"><col span="10"></colgroup>${html}`
@@ -673,7 +711,7 @@ addEventListener('keydown', e => {
   if (k === 'c') return peek(true); // hold C to see the chart
   if (e.target.id === 'peek') return; // Space/Enter on the chart button toggle it
   if (cur.phase !== 'ask') { if (k === ' ' || k === 'enter') { e.preventDefault(); next(); } }
-  else if (k === 'h' || k === 's' || k === 'd' || k === 'p') answer(k.toUpperCase());
+  else if (k.length === 1 && 'hsdpr'.includes(k)) answer(k.toUpperCase());
 });
 
 deal();

@@ -40,7 +40,8 @@ for (let up = 0; up < 10; up++) for (let a = 0; a < 10; a++) for (let b = a; b <
   const hard = a + b + 2, ace = a === 0, e = evs(d, hard, ace, up);
   const name = a === b ? 'P' + (a === 0 ? 11 : a + 1) : ace ? 'S' + (hard + 10) : 'H' + hard;
   if (a === b) e.P = splitEV(d, a, up);
-  const o = out[name + ' ' + (up === 0 ? 11 : up + 1)] ||= { S: 0, H: 0, D: 0, P: 0, comps: [] };
+  const o = out[name + ' ' + (up === 0 ? 11 : up + 1)] ||= { S: 0, H: 0, D: 0, P: 0, w: 0, comps: [] };
+  o.w += w0;
   for (const x in e) o[x] += w0 * e[x];
   const bestc = Object.keys(e).sort((x, y) => e[y] - e[x])[0];
   o.comps.push(`${a + 1},${b + 1}:${bestc}`);
@@ -48,5 +49,6 @@ for (let up = 0; up < 10; up++) for (let a = 0; a < 10; a++) for (let b = a; b <
 const res = {};
 for (const k in out) { const o = out[k]; const acts = k[0] === 'P' ? ['S','H','D','P'] : ['S','H','D'];
   const s = acts.sort((x, y) => o[y] - o[x]); const noD = ['S','H'].sort((x, y) => o[y] - o[x])[0];
-  res[k] = { best: s[0], noD, margin: +((o[s[0]] - o[s[1]]) / 1).toFixed(4), comps: o.comps.join(' ') }; }
+  res[k] = { best: s[0], noD, sur: -.5 * o.w > o[s[0]], surMargin: +(-.5 * o.w - o[s[0]]).toFixed(4), // sur: late surrender (lose half) beats every other play
+    margin: +((o[s[0]] - o[s[1]]) / 1).toFixed(4), comps: o.comps.join(' ') }; }
 console.log(JSON.stringify(res));

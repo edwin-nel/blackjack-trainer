@@ -39,7 +39,9 @@
   .levels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; }
   .levels button { min-height: 2.75rem; font-size: .85rem; padding: 0 .25rem; white-space: nowrap; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   .levels button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
-  #progress { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; text-align: center; }
+  header p { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; text-align: center; }
+  header p b { color: var(--ink); font-size: 1.05rem; }
+  #reset { min-height: 0; padding: .15rem .5rem; margin-left: .25rem; font-size: .8rem; background: transparent; color: var(--muted); border: 1px solid var(--muted); }
   .row { display: grid; gap: .4rem; justify-items: center; margin-bottom: 1rem; }
   .label { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; }
   .label b { color: var(--ink); font-size: 1.1rem; }
@@ -89,12 +91,12 @@
 <main>
   <header>
     <div class="levels" role="group" aria-label="Level">
-      <button data-level="1" data-label="1 · Basics"></button>
-      <button data-level="2" data-label="2 · Double"></button>
-      <button data-level="3" data-label="3 · Soft"></button>
-      <button data-level="4" data-label="4 · Pairs"></button>
+      <button data-level="1">1 · Basics</button>
+      <button data-level="2">2 · Double</button>
+      <button data-level="3">3 · Soft</button>
+      <button data-level="4">4 · Pairs</button>
     </div>
-    <p id="progress"></p>
+    <p><span id="progress"></span> <button id="reset">Reset</button></p>
   </header>
 
   <section aria-label="Table">
@@ -109,7 +111,7 @@
     <button data-a="S">Stand</button>
     <button data-a="D">Double</button>
     <button data-a="P">Split</button>
-    <button id="next" hidden>Next hand</button>
+    <button id="next" hidden>New hand</button>
   </div>
   <button id="peek" aria-expanded="false" aria-controls="chart">Hold to see the chart</button>
 </main>
@@ -200,19 +202,19 @@ for (const [t, u, c, want, soft, pair] of [
   [8, 5, 1, 'P', 0, 4], [8, 4, 1, 'H', 0, 4], [6, 7, 1, 'P', 0, 3], [4, 8, 1, 'H', 0, 2],
 ]) if (best(t, u, c, soft, pair) !== want) throw new Error(`strategy self-check failed: ${soft ? 'soft ' : ''}${pair ? 'pair ' : ''}${t} vs ${u}`);
 
-const KEY = 'bj-trainer-v1', WINDOW = 50, NEED = 48, MAX_LEVEL = 4;
+const KEY = 'bj-trainer-v1', WINDOW = 50;
 const NAMES = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split' };
 const MIN_LEVEL = { H: 1, S: 1, D: 2, P: 4 };
 const SUITS = [['♠', 'spades'], ['♥', 'hearts'], ['♦', 'diamonds'], ['♣', 'clubs']];
 const $ = id => document.getElementById(id);
 const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
-let st = { level: 1, unlocked: 1, hist: { 1: [], 2: [] }, miss: {} };
+let st = { level: 1, hist: {}, miss: {}, score: 0 };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
-// cur = the hand in play: { up, upCard, hole, dealer, hands: [{ cards, split, done }], i, phase, pending, k, at }
-// phase: 'ask' (waiting for an answer) -> 'fb' (answer graded, Next plays it) -> ... -> 'over' (dealer done, result shown)
+// cur = the hand in play: { up, upCard, hole, dealer, hands: [{ cards, split, doubled, done }], i, phase, k, at }
+// phase: 'ask' (waiting for an answer; each answer is graded and played at once) -> 'over' (dealer done, result shown)
 let cur;
 
 function cardHtml(v) {
@@ -231,6 +233,7 @@ function value(cards) {
   return { total: soft ? t + 10 : t, soft };
 }
 const hand = () => cur.hands[cur.i];
+const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 const canD = h => st.level >= 2 && h.cards.length === 2; // doubling is for two-card hands, including after a split
 // shortcut: a pair made by splitting can't be split again; allow it if resplitting is ever wanted.
 const pairOf = h => st.level >= 4 && h.cards.length === 2 && !h.split && h.cards[0].v === h.cards[1].v ? h.cards[0].v : 0;
@@ -277,14 +280,9 @@ function deal() {
 
 function render() {
   const h = st.hist[st.level] ||= [], right = h.filter(Boolean).length;
-  for (const b of document.querySelectorAll('[data-level]')) {
-    const lv = +b.dataset.level;
-    b.setAttribute('aria-pressed', lv === st.level);
-    b.disabled = lv > st.unlocked;
-    b.textContent = b.disabled ? '🔒 ' + b.dataset.label.split(' · ')[1] : b.dataset.label; // locked: no number, so it fits one line
-  }
-  $('progress').textContent = (h.length ? `Last ${h.length} answer${h.length === 1 ? '' : 's'}: ${right} right` : 'No hands played yet')
-    + (st.level === st.unlocked && st.level < MAX_LEVEL ? ` · get ${NEED} of ${WINDOW} right to unlock level ${st.level + 1}` : '');
+  for (const b of document.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', +b.dataset.level === st.level);
+  $('progress').innerHTML = `Score <b>${signed(st.score)}</b> · `
+    + (h.length ? `last ${h.length} answer${h.length === 1 ? '' : 's'}: ${right} right` : 'no answers yet');
 
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
   const dealer = cur.dealer || [cur.upCard];
@@ -302,7 +300,6 @@ function render() {
   document.querySelector('[data-a=D]').disabled = !canD(hand());
   document.querySelector('[data-a=P]').disabled = !pairOf(hand());
   $('next').hidden = ask;
-  $('next').textContent = over ? 'Next hand' : 'Next';
 }
 
 function answer(a) {
@@ -320,27 +317,20 @@ function answer(a) {
     if (m) st.miss[cur.k] = m; else delete st.miss[cur.k];
     cur.k = null;
   }
-  let unlocked = '';
-  if (st.level === st.unlocked && st.unlocked < MAX_LEVEL && hist.length === WINDOW && hist.filter(Boolean).length >= NEED) {
-    st.unlocked++;
-    unlocked = ` Level ${st.unlocked} is unlocked.`;
-  }
   save();
-  cur.phase = 'fb';
-  cur.pending = a; // Next plays what you chose, right or wrong
-  cur.at = Date.now();
   const f = $('feedback');
   f.className = ok ? 'ok' : 'bad';
-  f.innerHTML = `<strong>${ok ? '✓ Correct.' : `✗ ${NAMES[want]} was right.`}</strong> ${why(...args)}${unlocked}`;
-  render();
+  f.innerHTML = `<strong>${ok ? '✓ Correct.' : `✗ ${NAMES[want]} was right.`}</strong> ${why(...args)}`;
+  play(a); // your choice is played at once, right or wrong; the feedback stays on screen beside the new card
 }
 
-// Plays the answer you gave: deals the next card, moves to the next decision, or lets the dealer finish.
 function next() {
-  if (Date.now() - cur.at < 300) return; // a double tap on an answer must not skip its feedback
-  if (cur.phase === 'over') return deal();
-  if (cur.phase !== 'fb') return;
-  const h = hand(), a = cur.pending;
+  if (cur.phase === 'over' && Date.now() - cur.at >= 300) deal(); // the guard stops a double tap on an answer skipping the result
+}
+
+// Plays the answer just given: deals the card, moves to the next decision, or lets the dealer finish.
+function play(a) {
+  const h = hand();
   if (a === 'P') {
     // Each card starts its own hand. Split aces get one card each and stop, as in a casino.
     cur.hands.splice(cur.i, 1, ...h.cards.map(c => {
@@ -354,15 +344,13 @@ function next() {
       do { v = drawV(); } while (st.level < 3 && v === 11 && value(h.cards).total <= 10);
       h.cards.push(mk(v));
     }
+    h.doubled = a === 'D';
     h.done = a !== 'H' || value(h.cards).total >= 21;
   }
   const j = cur.hands.findIndex(x => !x.done);
   if (j < 0) return finish();
   cur.i = j;
-  cur.phase = 'ask';
   cur.at = Date.now();
-  $('feedback').textContent = '';
-  $('feedback').className = '';
   render();
 }
 
@@ -374,16 +362,19 @@ function finish() {
   cur.phase = 'over';
   cur.at = Date.now();
   const dt = value(d).total;
-  $('feedback').className = '';
-  $('feedback').innerHTML = cur.hands.map((x, j) => {
+  $('feedback').innerHTML += '<br>' + cur.hands.map((x, j) => {
     const t = value(x.cards).total;
+    // Score: one point a hand, two if doubled. A split is two hands, so it can swing twice as far.
+    const pts = (t > 21 ? -1 : dt > 21 || t > dt ? 1 : t < dt ? -1 : 0) * (x.doubled ? 2 : 1);
+    st.score += pts;
     return (cur.hands.length > 1 ? `Hand ${j + 1}: ` : '') + (
       t > 21 ? `You bust with ${t}.`
       : dt > 21 ? `Dealer busts with ${dt}. You win with ${t}.`
       : t > dt ? `You win, ${t} against ${dt}.`
       : t < dt ? `You lose, ${t} against ${dt}.`
-      : `Push at ${t}.`);
+      : `Push at ${t}.`) + ` <b>${signed(pts)}</b>`;
   }).join('<br>');
+  save();
   render();
 }
 
@@ -425,6 +416,7 @@ addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') peek(false); }
 for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => answer(b.dataset.a);
 for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => { st.level = +b.dataset.level; save(); deal(); };
 $('next').onclick = next;
+$('reset').onclick = () => { st.score = 0; save(); render(); };
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
@@ -434,7 +426,6 @@ addEventListener('keydown', e => {
   else if (k === 'h' || k === 's' || k === 'd' || k === 'p') answer(k.toUpperCase());
 });
 
-if (st.level > st.unlocked) st.level = st.unlocked;
 deal();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // fails on file://, which is fine
 </script>

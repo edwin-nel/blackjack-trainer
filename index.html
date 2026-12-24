@@ -751,19 +751,26 @@ addEventListener('deviceorientation', e => {
   side = l < 0 ? 'right' : 'left';
   if (cur.phase === 'over') document.body.dataset.btn = side;
 });
-// iOS hands out orientation only after a tap and a system prompt, so the first tap in Auto asks for it.
-// shortcut: asked once per launch; if refused the buttons just stay on the right until Settings choose a side.
-addEventListener('click', () => {
-  if (st.set.btn !== 'auto' || sensing) return;
-  sensing = true;
-  if (typeof DeviceOrientationEvent !== 'undefined') DeviceOrientationEvent.requestPermission?.().catch(() => {});
-});
+// iOS hands out orientation only after a system prompt, and the prompt needs a tap. It is asked for only once you
+// have picked Auto in Settings yourself (st.set.motion), never for the default: there and then, and on the first tap
+// of later launches in case iOS forgot the answer. If refused, the buttons stay on the right.
+function askMotion() {
+  if (st.set.btn !== 'auto' || !st.set.motion || sensing) return;
+  const ask = window.DeviceOrientationEvent?.requestPermission;
+  if (!ask) return void (sensing = true); // other phones need no permission
+  ask.call(DeviceOrientationEvent).then(() => { sensing = true; }, () => {}); // a refusal settles it; an error (no tap yet) is retried
+}
+addEventListener('click', askMotion);
 function applySettings() {
   document.body.dataset.btn = btnSide();
   document.body.dataset.peek = st.set.peek;
   for (const el of document.querySelectorAll('[data-set]')) el.value = st.set[el.dataset.set];
 }
-for (const el of document.querySelectorAll('[data-set]')) el.onchange = () => { st.set[el.dataset.set] = el.value; save(); applySettings(); render(); };
+for (const el of document.querySelectorAll('[data-set]')) el.onchange = () => {
+  st.set[el.dataset.set] = el.value;
+  if (el.dataset.set === 'btn' && el.value === 'auto') st.set.motion = true;
+  save(); applySettings(); render(); askMotion();
+};
 $('gear').onclick = () => $('settings').showModal();
 
 // Progress panel. Days are the phone's local calendar days.

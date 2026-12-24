@@ -682,11 +682,11 @@ const label = (h, plain) => {
 // Every opening hand of one type (h, s or p), with how often it normally comes up (w). Obvious totals come up less.
 function scenarios(type) {
   const opts = [];
-  // Where the two-card play is Double or Surrender, the same total on three cards is its own hand to learn (key ends ":3"),
-  // because those plays are gone by then and the answer changes.
+  // Where the two-card play is Double or Surrender and the fallback is to stand, the same total on three cards is its own
+  // hand to learn (key ends ":3"). Where the fallback is to hit there is nothing new to learn, so those are left to play-through.
   const add = (t, u, soft, w, pair) => {
     opts.push({ total: t, up: u, soft, pair, w, k: `${type}${pair || t}:${u}` });
-    if (!pair && 'DR'.includes(best(t, u, dOK(t, soft), soft, 0, ...rules(), surOn(), house()))) opts.push({ total: t, up: u, soft, w: 1, three: true, k: `${type}${t}:${u}:3` });
+    if (!pair && 'DR'.includes(best(t, u, dOK(t, soft), soft, 0, ...rules(), surOn(), house())) && best(t, u, false, soft, 0, ...rules(), false, house()) === 'S') opts.push({ total: t, up: u, soft, w: 1, three: true, k: `${type}${t}:${u}:3` });
   };
   for (let u = 2; u <= 11; u++) {
     if (type === 'h') for (let t = 5; t <= 19; t++) add(t, u, false, t <= 7 || t >= 18 ? 0.25 : 1);
@@ -856,6 +856,8 @@ function answer(a) {
     : `<i aria-hidden="true">✗</i><span class="sr">Wrong: you chose</span><s class="chip">${NAMES[a]}</s><span aria-hidden="true">→</span><span class="sr">the right play was</span><b class="chip ${want}">${NAMES[want]}</b>`
   }</span><span>${why(...args)}</span>${right && !ok ? `<span class="result">${cur.hinted} used, so this one counts as a miss.</span>` : ''}${right ? ''
     : `<span class="result">${cost < .005 ? 'A close call: this costs almost nothing.' : `On average this costs ${cost.toFixed(2)} of a bet.`}</span>`}`;
+  // After a hint you have already read the play and the reason, so they are cleared: left on screen they look like a hint for the next decision.
+  if (right && cur.hinted === 'Hint') f.innerHTML = '<span class="result">Hint used, so this one counts as a miss.</span>';
   cur.hinted = false;
   play(a); // your choice is played at once, right or wrong; the feedback stays on screen beside the new card
 }

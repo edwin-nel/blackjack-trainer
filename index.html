@@ -529,6 +529,8 @@ const FREE = { hands: 'h', dbl: 'no', sur: 'no', decks: 6, soft17: 's', das: 'ye
 function lock() { st.pro = false; st.keep = Object.fromEntries(Object.keys(FREE).map(k => [k, st.set[k]])); Object.assign(st.set, FREE); }
 function unlock() { st.pro = true; Object.assign(st.set, st.keep); delete st.keep; }
 if (!st.pro && !st.keep) lock(); // first launch with the paywall: start locked, keeping any existing settings aside
+// pts = points won by [you, dealer]; an older install only kept the difference (st.score), so it starts from that.
+st.pts ||= [Math.max(st.score, 0), Math.max(-st.score, 0)];
 const has = t => st.set.hands.includes(t), dblOn = () => st.set.dbl === 'yes';
 const mode = () => st.set.hands + (dblOn() ? '+d' : ''); // the recent-answers line is kept per mix
 if (st.set.btn === 'auto') st.set.btn = 'right'; // Auto (tilt sensor) was removed; swiping replaced it
@@ -644,8 +646,9 @@ function render() {
   for (const b of document.querySelectorAll('[data-hand]')) b.setAttribute('aria-pressed', has(b.dataset.hand));
   // The choice of hands lives in Settings, so the top line says what you are practising.
   const name = st.set.hands.length === 3 ? 'All hands' : [...document.querySelectorAll('[data-hand][aria-pressed=true]')].map(b => b.textContent).join(' + ');
-  // Right answers lead, since strategy is what is being trained; the score from playing the hands out comes second.
-  $('progress').innerHTML = name + (h.length ? ` · <b>${right} of ${h.length}</b> right` : '') + ` · score ${signed(st.score)} ›`;
+  // Right answers lead, since strategy is what is being trained; the score from playing the hands out comes second,
+  // as points won by you and by the dealer.
+  $('progress').innerHTML = name + (h.length ? ` · <b>${right} of ${h.length}</b> right` : '') + ` · You ${st.pts[0]} · Dealer ${st.pts[1]} ›`;
 
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
   const dealer = cur.dealer || [cur.upCard];
@@ -665,7 +668,7 @@ function render() {
   document.querySelector('[data-a=R]').disabled = !canR(hand());
   $('next').hidden = ask;
   const n = weakSpots().length;
-  $('reset').textContent = `Reset score (now ${signed(st.score)})`; // shows the result of pressing it
+  $('reset').textContent = `Reset score (You ${st.pts[0]} · Dealer ${st.pts[1]})`; // shows what pressing it clears
   $('peek').textContent = 'Strategy' + (n ? ` · ${n} weak spot${n === 1 ? '' : 's'}` : '');
 }
 
@@ -743,6 +746,7 @@ function finish() {
     // A surrender gives up half a point and the hand is not played out.
     const pts = x.gaveUp ? -.5 : (t > 21 ? -1 : dt > 21 || t > dt ? 1 : t < dt ? -1 : 0) * (x.doubled ? 2 : 1);
     st.score += pts;
+    st.pts[pts > 0 ? 0 : 1] += Math.abs(pts); // a win adds to your side, a loss or surrender to the dealer's
     return (cur.hands.length > 1 ? `Hand ${j + 1}: ` : '') + (
       x.gaveUp ? `You surrender and keep half your bet.`
       : t > 21 ? `You bust with ${t}.`
@@ -897,7 +901,7 @@ for (const d of document.querySelectorAll('dialog')) d.onclick = e => {
   if (e.target === d && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) d.close();
 };
 applySettings();
-$('reset').onclick = () => { st.score = 0; save(); render(); };
+$('reset').onclick = () => { st.score = 0; st.pts = [0, 0]; save(); render(); };
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return; // no answering behind the settings panel
   const k = e.key.toLowerCase();

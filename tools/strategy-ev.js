@@ -34,12 +34,17 @@ function splitEV(d, v, up) { const n = tot(d); let e = 0; for (let c = 0; c < 10
   e += p * (v === 0 ? stand(d, val(hard, ace), up) : Math.max(...Object.values(evs(d, hard, ace, up)).slice(0, DAS ? 3 : 2))); d[c]++; } return 2 * e; }
 const full = () => [4,4,4,4,4,4,4,4,4,16].map(x => x * N);
 const out = {};
+let edge = 0, edgeSur = 0; // the whole game's average result per bet at a real table (blackjack pays 3:2), without and with surrender
 for (let up = 0; up < 10; up++) for (let a = 0; a < 10; a++) for (let b = a; b < 10; b++) {
   const d = full(); if (d[a] < 1) continue; d[a]--; if (d[b] < 1) continue; const w0 = (d[a] + 1) * d[b] * (a === b ? .5 : 1); d[b]--; d[up]--;
-  if (a === 0 && b === 9) continue; // blackjack
+  const T = 52 * N, f = full(), fu = full(); fu[up]--;
+  const pr = f[up] / T * (a === b ? fu[a] * (fu[a] - 1) : 2 * fu[a] * fu[b]) / ((T - 1) * (T - 2)); // chance of this deal
+  const bj = (up === 0 ? d[9] : up === 9 ? d[0] : 0) / tot(d); // chance the dealer has blackjack
+  if (a === 0 && b === 9) { edge += pr * (1 - bj) * 1.5; edgeSur += pr * (1 - bj) * 1.5; continue; } // blackjack
   const hard = a + b + 2, ace = a === 0, e = evs(d, hard, ace, up);
   const name = a === b ? 'P' + (a === 0 ? 11 : a + 1) : ace ? 'S' + (hard + 10) : 'H' + hard;
   if (a === b) e.P = splitEV(d, a, up);
+  { const m = Math.max(...Object.values(e)); edge += pr * (-bj + (1 - bj) * m); edgeSur += pr * (-bj + (1 - bj) * Math.max(m, -.5)); }
   const o = out[name + ' ' + (up === 0 ? 11 : up + 1)] ||= { S: 0, H: 0, D: 0, P: 0, w: 0, comps: [] };
   o.w += w0;
   for (const x in e) o[x] += w0 * e[x];
@@ -48,7 +53,8 @@ for (let up = 0; up < 10; up++) for (let a = 0; a < 10; a++) for (let b = a; b <
 }
 const res = {};
 for (const k in out) { const o = out[k]; const acts = k[0] === 'P' ? ['S','H','D','P'] : ['S','H','D'];
-  const s = acts.sort((x, y) => o[y] - o[x]); const noD = ['S','H'].sort((x, y) => o[y] - o[x])[0];
-  res[k] = { best: s[0], noD, sur: -.5 * o.w > o[s[0]], surMargin: +(-.5 * o.w - o[s[0]]).toFixed(4), // sur: late surrender (lose half) beats every other play
+  const s = [...acts].sort((x, y) => o[y] - o[x]); const noD = ['S','H'].sort((x, y) => o[y] - o[x])[0];
+  res[k] = { ev: Object.fromEntries(acts.map(x => [x, +(o[x] / o.w).toFixed(4)])), best: s[0], noD, sur: -.5 * o.w > o[s[0]], surMargin: +(-.5 * o.w - o[s[0]]).toFixed(4), // sur: late surrender (lose half) beats every other play
     margin: +((o[s[0]] - o[s[1]]) / 1).toFixed(4), comps: o.comps.join(' ') }; }
+if (process.argv[5] === 'ev') res.edge = [edge, edgeSur]; // only for tools/ev-table.js
 console.log(JSON.stringify(res));

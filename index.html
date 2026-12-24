@@ -224,14 +224,19 @@
 <div id="chart" hidden></div>
 <dialog id="settings" aria-labelledby="set-title">
   <h2 id="set-title" tabindex="-1" autofocus>Settings</h2>
-  <div class="lab">Level
-    <div class="levels" role="group" aria-label="Level">
-      <button data-level="1">Basics</button>
-      <button data-level="2">Double</button>
-      <button data-level="3">Soft</button>
-      <button data-level="4">Pairs</button>
+  <div class="lab">Hands to practise (pick any)
+    <div class="levels" role="group" aria-label="Hands to practise">
+      <button data-hand="h">Hard</button>
+      <button data-hand="s">Soft</button>
+      <button data-hand="p">Pairs</button>
     </div>
   </div>
+  <label>Double
+    <select data-set="dbl">
+      <option value="no">Off: hit or stand only</option>
+      <option value="yes">On</option>
+    </select>
+  </label>
   <label>Decks in the shoe
     <select data-set="decks">
       <option value="1">1 deck</option>
@@ -289,17 +294,17 @@
     </select>
   </label>
   <button id="reset" type="button"></button>
-  <button id="help" type="button">How the levels work</button>
+  <button id="help" type="button">Where to start</button>
 </dialog>
 
 <dialog id="intro" aria-labelledby="intro-title">
   <h2 id="intro-title" tabindex="-1" autofocus>Learn blackjack strategy, one step at a time</h2>
   <p>You get a hand, you pick the play, and you see at once whether it was right and why. Pick where to start:</p>
-  <button data-intro="1"><b>1 · Basics</b>Hit or stand on plain totals. Start here if you are new.</button>
-  <button data-intro="2"><b>2 · Double</b>Adds doubling your bet on strong hands.</button>
-  <button data-intro="3"><b>3 · Soft</b>Adds hands with an ace that counts as 11.</button>
-  <button data-intro="4"><b>4 · Pairs</b>Adds splitting a pair into two hands.</button>
-  <p>Every level includes the ones before it. Change level any time under the gear, top right.</p>
+  <button data-intro="h,no"><b>1 · Beginner</b>Hit or stand on plain totals. Start here if you are new.</button>
+  <button data-intro="h,yes"><b>2 · Add doubling</b>The same hands, with doubling your bet on strong ones.</button>
+  <button data-intro="hs,yes"><b>3 · Add soft hands</b>Adds hands with an ace that counts as 11.</button>
+  <button data-intro="hsp,yes"><b>4 · Everything</b>Adds pairs and splitting them into two hands.</button>
+  <p>Under the gear, top right, you can pick any mix of hard hands, soft hands and pairs, and turn doubling on or off.</p>
 </dialog>
 <dialog id="stats" aria-labelledby="stats-title">
   <h2 id="stats-title" tabindex="-1" autofocus>Progress</h2>
@@ -325,8 +330,7 @@ addEventListener('resize', fitScreen);
 // (else stands), das = double after split allowed. 1 and 2 decks each change a few doubles and splits.
 // Every table (1 to 8 decks, each with all four rule combinations) was checked cell by cell against exact expected values computed for that shoe and
 // these rules (tools/strategy-ev.js), weighted over the two-card hands that make each total. 3 to 8 decks all give the same chart.
-// Levels 1–2 deal hard two-card hands only (no aces, no pairs), so nothing has to be unlearned later.
-// Level 3 adds soft hands (ace + 2..9). Level 4 adds pairs and Split.
+// Hard hands are dealt as two different cards with no ace, soft hands as an ace plus 2..9, pairs as two equal cards.
 
 // up = dealer upcard value, 2..11 (11 = ace). Returns 'H' | 'S' | 'D'.
 // v = value of each card in the pair (11 = ace). Assumes double after split is allowed.
@@ -451,17 +455,28 @@ for (const [t, u, c, want, soft, pair, n, h17, das, sur] of [
 const KEY = 'bj-trainer-v1', WINDOW = 50;
 const NAMES = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split', R: 'Surrender' };
 const mark = a => a === 'P' ? '/' : a; // the chart prints a split as "/", so S only ever means Stand
-const MIN_LEVEL = { H: 1, S: 1, D: 2, P: 4, R: 2 };
+
 const SUITS = [['♠', 'spades'], ['♥', 'hearts'], ['♦', 'diamonds'], ['♣', 'clubs']];
 const RANKS = ['A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'];
 const $ = id => document.getElementById(id);
 const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
-// days: { 'YYYY-MM-DD': [answers, right] } for the last 60 days. kinds: the same pair for hard (h), soft (s) and pair (p) hands, all time. levels: the same pair for each level, all time.
-// done: the opening hands (keys as in st.miss) answered in the current round of their level. rounds: finished rounds per level.
-let st = { level: 1, hist: {}, miss: {}, score: 0, days: {}, kinds: {}, levels: {}, done: {}, rounds: {} };
+// days: { 'YYYY-MM-DD': [answers, right] } for the last 60 days. kinds: the same pair for hard (h), soft (s) and pair (p) hands, all time. 
+// miss, done: opening hands by key, e.g. "h16:10" (hard 16 against a 10), "s18:9", "p8:11". done = answered in the current round
+// of its hand type; rounds = finished rounds per hand type (h, s, p).
+let st = { hist: {}, miss: {}, score: 0, days: {}, kinds: {}, done: {}, rounds: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
 st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
+// What you practise: hands = any of h (hard), s (soft), p (pairs); dbl = whether Double is a play. These replaced four
+// fixed levels, so an older install is carried over, and its weak spots and rounds (kept per level) start again.
+if (!st.set.hands) {
+  const lv = st.level || 1;
+  Object.assign(st.set, { hands: lv >= 4 ? 'hsp' : lv >= 3 ? 'hs' : 'h', dbl: lv >= 2 ? 'yes' : 'no' });
+  Object.assign(st, { miss: {}, done: {}, rounds: {}, hist: {} });
+  delete st.level; delete st.levels;
+}
+const has = t => st.set.hands.includes(t), dblOn = () => st.set.dbl === 'yes';
+const mode = () => st.set.hands + (dblOn() ? '+d' : ''); // the recent-answers line is kept per mix
 if (st.set.btn === 'auto') st.set.btn = 'right'; // Auto (tilt sensor) was removed; swiping replaced it
 delete st.set.motion;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
@@ -506,32 +521,30 @@ function value(cards) {
 }
 const hand = () => cur.hands[cur.i];
 const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
-const surOn = () => st.level >= 2 && st.set.sur === 'yes';
+const surOn = () => st.set.sur === 'yes';
+const avail = a => a === 'D' ? dblOn() : a === 'P' ? has('p') : a === 'R' ? surOn() : true; // is this play part of what you practise
 const canR = h => surOn() && h.cards.length === 2 && !h.split; // surrender is for your first two cards only
-const canD = h => st.level >= 2 && h.cards.length === 2 && !(h.split && st.set.das === 'no'); // doubling is for two-card hands; after a split only if Settings allow it
+const canD = h => dblOn() && h.cards.length === 2 && !(h.split && st.set.das === 'no'); // doubling is for two-card hands; after a split only if Settings allow it
 // shortcut: a pair made by splitting can't be split again; allow it if resplitting is ever wanted.
-const pairOf = h => st.level >= 4 && h.cards.length === 2 && !h.split && h.cards[0].v === h.cards[1].v ? h.cards[0].v : 0;
+const pairOf = h => has('p') && h.cards.length === 2 && !h.split && h.cards[0].v === h.cards[1].v ? h.cards[0].v : 0;
 const label = (h, plain) => {
   const { total, soft } = value(h.cards), p = pairOf(h);
   return !plain && p ? `a pair of ${p === 11 ? 'aces' : p + 's'}` : (!plain && soft ? 'soft ' : '') + total;
 };
 
-// Every opening hand the current level can deal, with how often it normally comes up (w). Obvious totals come up less.
-// k is the hand's key in st.miss, e.g. "2:16:10" (level 2, hard 16 against a 10), "3:s18:9", "4:p8:11".
-function scenarios(level = st.level) {
+// Every opening hand of one type (h, s or p), with how often it normally comes up (w). Obvious totals come up less.
+function scenarios(type) {
   const opts = [];
-  const add = (t, u, soft, w, pair) =>
-    opts.push({ total: t, up: u, soft, pair, w, k: `${level}:${pair ? 'p' : soft ? 's' : ''}${pair || t}:${u}` });
-  // The newest hand type makes up most of each level, with earlier types mixed in.
-  const hard = level >= 4 ? 0.3 : level >= 3 ? 0.4 : 1, softW = level >= 4 ? 0.3 : 1;
+  const add = (t, u, soft, w, pair) => opts.push({ total: t, up: u, soft, pair, w, k: `${type}${pair || t}:${u}` });
   for (let u = 2; u <= 11; u++) {
-    for (let t = 5; t <= 19; t++) add(t, u, false, hard * (t <= 7 || t >= 18 ? 0.25 : 1));
-    if (level >= 3) for (let t = 13; t <= 20; t++) add(t, u, true, softW * (t >= 19 ? 0.25 : 1));
-    if (level >= 4) for (let v = 2; v <= 11; v++) add(v === 11 ? 12 : v * 2, u, false, v === 10 ? 0.25 : 1, v);
+    if (type === 'h') for (let t = 5; t <= 19; t++) add(t, u, false, t <= 7 || t >= 18 ? 0.25 : 1);
+    if (type === 's') for (let t = 13; t <= 20; t++) add(t, u, true, t >= 19 ? 0.25 : 1);
+    if (type === 'p') for (let v = 2; v <= 11; v++) add(v === 11 ? 12 : v * 2, u, false, v === 10 ? 0.25 : 1, v);
   }
   return opts;
 }
-const weakSpots = () => scenarios().filter(o => st.miss[o.k]);
+const TYPES = [['h', 'Hard hands'], ['s', 'Soft hands'], ['p', 'Pairs']];
+const weakSpots = () => [...st.set.hands].flatMap(scenarios).filter(o => st.miss[o.k]);
 
 function deal() {
   // Half the time, when you have weak spots, the hand is one of them (never the same one twice running).
@@ -542,13 +555,14 @@ function deal() {
   };
   const pool = weakSpots().filter(o => o.k !== (cur && cur.k));
   const review = pool.length > 0 && Math.random() < 0.5;
-  // Otherwise it is a hand you haven't answered yet in this round, so a round takes you through every hand of the
-  // level exactly once. When none are left, the round is counted and the next one starts.
-  let unseen = scenarios().filter(o => !st.done[o.k]);
+  // Otherwise: one of the hand types you practise, each equally often, and from it a hand you haven't answered yet
+  // in this round. So a round takes you through every hand of a type exactly once; then it is counted and starts again.
+  const type = st.set.hands[rand(0, st.set.hands.length - 1)];
+  let unseen = scenarios(type).filter(o => !st.done[o.k]);
   const lap = !unseen.length;
   if (lap) {
-    st.rounds[st.level] = (st.rounds[st.level] || 0) + 1;
-    for (const o of unseen = scenarios()) delete st.done[o.k];
+    st.rounds[type] = (st.rounds[type] || 0) + 1;
+    for (const o of unseen = scenarios(type)) delete st.done[o.k];
   }
   const { total, up, soft, pair, k } = review ? pick(pool, o => st.miss[o.k]) : pick(unseen, o => o.w);
   let a = pair || 11, b = pair || total - 11; // pair, or soft hand: ace plus 2..9
@@ -561,7 +575,7 @@ function deal() {
   const need = [up, a, b], left = v => shoe.filter(c => c.v === v).length;
   const fresh = shoeDecks !== decks() || shoe.length < Math.max(20, 13 * shoeDecks) || need.some(v => left(v) < need.filter(x => x === v).length);
   if (fresh) shuffle();
-  const notes = [lap && 'You have now had every hand on this level. Starting a new round.', fresh && cur && `New shoe: ${shoeDecks} deck${shoeDecks > 1 ? 's' : ''}, shuffled.`, review && 'You missed this one before.'].filter(Boolean);
+  const notes = [lap && !review && `You have now had every one of the ${TYPES.find(t => t[0] === type)[1].toLowerCase()}. Starting a new round.`, fresh && cur && `New shoe: ${shoeDecks} deck${shoeDecks > 1 ? 's' : ''}, shuffled.`, review && 'You missed this one before.'].filter(Boolean);
   const upCard = draw(v => v === up), cards = [draw(v => v === a), draw(v => v === b)];
   if (rand(0, 1)) cards.reverse();
   // The dealer has already checked for blackjack, so the hidden card never makes 21.
@@ -572,10 +586,10 @@ function deal() {
 }
 
 function render() {
-  const h = st.hist[st.level] ||= [], right = h.filter(Boolean).length;
-  for (const b of document.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', +b.dataset.level === st.level);
-  // The level buttons live in Settings, so the top line says which level you are on.
-  const name = document.querySelector(`[data-level="${st.level}"]`).textContent;
+  const h = st.hist[mode()] ||= [], right = h.filter(Boolean).length;
+  for (const b of document.querySelectorAll('[data-hand]')) b.setAttribute('aria-pressed', has(b.dataset.hand));
+  // The choice of hands lives in Settings, so the top line says what you are practising.
+  const name = st.set.hands.length === 3 ? 'All hands' : [...document.querySelectorAll('[data-hand][aria-pressed=true]')].map(b => b.textContent).join(' + ');
   $('progress').innerHTML = `${name} · Score <b>${signed(st.score)}</b>` + (h.length ? ` · ${right} of last ${h.length} right` : '') + ' ›';
 
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
@@ -590,7 +604,7 @@ function render() {
     : `You have <b>${label(hand())}</b>` + (multi ? ` · hand ${cur.i + 1} of ${cur.hands.length}` : '');
 
   const ask = cur.phase === 'ask';
-  for (const b of document.querySelectorAll('[data-a]')) b.hidden = !ask || st.level < MIN_LEVEL[b.dataset.a] || (b.dataset.a === 'R' && !surOn());
+  for (const b of document.querySelectorAll('[data-a]')) b.hidden = !ask || !avail(b.dataset.a);
   document.querySelector('[data-a=D]').disabled = !canD(hand());
   document.querySelector('[data-a=P]').disabled = !pairOf(hand());
   document.querySelector('[data-a=R]').disabled = !canR(hand());
@@ -603,21 +617,21 @@ function render() {
 function answer(a) {
   const h = hand();
   // 300 ms guard: Next sits where the answer buttons are, so a double tap must not answer the new hand.
-  if (cur.phase !== 'ask' || Date.now() - cur.at < 300 || st.level < MIN_LEVEL[a]
+  if (cur.phase !== 'ask' || Date.now() - cur.at < 300 || !avail(a)
     || (a === 'P' && !pairOf(h)) || (a === 'D' && !canD(h)) || (a === 'R' && !canR(h))) return;
   const { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), ...rules(), canR(h)];
   cur.last = spot(h); // remembered before the answer is played, so the chart can still mark it after the hand ends
   const want = best(...args), ok = a === want;
-  const hist = st.hist[st.level] ||= [];
+  const hist = st.hist[mode()] ||= [];
   hist.push(ok);
   st.done[cur.k] = 1; // this opening hand has now been met in this round
-  for (const t of [st.days[dayKey()] ||= [0, 0], st.kinds[pairOf(h) ? 'p' : soft ? 's' : 'h'] ||= [0, 0], st.levels[st.level] ||= [0, 0]]) { t[0]++; t[1] += ok; }
+  for (const t of [st.days[dayKey()] ||= [0, 0], st.kinds[pairOf(h) ? 'p' : soft ? 's' : 'h'] ||= [0, 0]]) { t[0]++; t[1] += ok; }
   for (const old of Object.keys(st.days).sort().slice(0, -60)) delete st.days[old];
   if (hist.length > WINDOW) hist.shift();
   // Learn from every decision whose answer is the same on two cards, so the hand can be dealt again as an opener.
   // (After a hit you can't double, so "hit 11" there teaches nothing about the two-card 11.)
-  const p = pairOf(h), k = `${st.level}:${p ? 'p' + p : (soft ? 's' : '') + total}:${cur.up}`;
-  if (best(total, cur.up, st.level >= 2, soft, p, ...rules(), surOn()) === want) {
+  const p = pairOf(h), k = `${p ? 'p' + p : (soft ? 's' : 'h') + total}:${cur.up}`;
+  if (best(total, cur.up, dblOn(), soft, p, ...rules(), surOn()) === want) {
     const m = ok ? (st.miss[k] || 0) - 1 : 3; // a miss comes back until it has been answered right three times
     if (m > 0) st.miss[k] = m; else delete st.miss[k];
   }
@@ -642,9 +656,9 @@ function play(a) {
       return { cards, split: true, done: c.v === 11 || value(cards).total === 21 };
     }));
   } else {
-    // Levels 1–2 have not taught soft hands yet, so a hit never turns a low hand soft.
+    // Without soft hands in the mix, a hit never turns a low hand soft.
     if (a === 'R') h.gaveUp = true;
-    else if (a !== 'S') h.cards.push(draw(v => st.level >= 3 || v !== 11 || value(h.cards).total > 10));
+    else if (a !== 'S') h.cards.push(draw(v => has('s') || v !== 11 || value(h.cards).total > 10));
     h.doubled = a === 'D';
     h.done = a !== 'H' || value(h.cards).total >= 21;
   }
@@ -691,7 +705,7 @@ const spot = h => {
   return { here: p ? `p${p}` : soft ? `s${total}` : `h${Math.min(17, Math.max(lowRow(), total))}`, dbl: canD(h), sur: canR(h) };
 };
 
-// The chart is built from best(), so it can never disagree with the grading. It shows only what the level teaches.
+// The chart is built from best(), so it can never disagree with the grading. It shows only what you practise.
 function chartHtml() {
   // Mid-hand the chart marks the decision in front of you; once the hand is over it marks the last one you made.
   const { here, dbl, sur } = cur.phase === 'over' ? cur.last : spot(hand()), ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -707,23 +721,25 @@ function chartHtml() {
     for (const [label, key, t, soft, pair] of rows) html += `<tr><th scope="row">${label}</th>${ups.map(u => {
       const a = best(t, u, dbl, soft, pair, ...rules(), sur);
       used.add(a);
-      const keys = key === 'h17' ? [17, 18, 19] : key === `h${lo}` ? [5, 6, 7, 8].slice(0, lo - 4) : [key.replace('h', '')];
-      const weak = keys.some(f => st.miss[`${st.level}:${f}:${u}`]);
+      const keys = key === 'h17' ? ['h17', 'h18', 'h19'] : key === `h${lo}` ? ['h5', 'h6', 'h7', 'h8'].slice(0, lo - 4) : [key];
+      const weak = keys.some(f => st.miss[`${f}:${u}`]);
       anyWeak ||= weak;
       return `<td class="${a}${weak ? ' weak' : ''}${key === here && u === cur.up ? ' cur' : ''}">${mark(a)}</td>`;
     }).join('')}</tr>`;
   };
   const range = (hi, lo, f) => Array.from({ length: hi - lo + 1 }, (_, i) => f(st.set.rows === 'asc' ? lo + i : hi - i));
   const lo = lowRow();
-  section('Your hard total', range(17, lo, t => [t === 17 ? '17+' : t === lo ? `5–${lo}` : t, `h${t}`, t]));
-  if (st.level >= 3) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
-  if (st.level >= 4) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
+  // A section is shown for each hand type you practise, and for the hand in front of you whatever its type.
+  const show = t => has(t) || here[0] === t;
+  if (show('h')) section('Your hard total', range(17, lo, t => [t === 17 ? '17+' : t === lo ? `5–${lo}` : t, `h${t}`, t]));
+  if (show('s')) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
+  if (show('p')) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
   const key = 'HSDPR'.split('').filter(a => used.has(a)).map(a => `${mark(a)} = ${NAMES[a]}`);
   // Five plays don't fit on one line, so the key then takes two.
   const notes = [...(key.length > 4 ? [key.slice(0, 3), key.slice(3)] : [key]).map(l => l.join(' · ')),
     [decks() <= 2 && (decks() === 1 ? 'Single deck' : '2 decks'), st.set.soft17 === 'h' && 'Dealer hits soft 17',
-      st.level >= 4 && st.set.das === 'no' && 'No double after split'].filter(Boolean).join(' · '),
-    st.level >= 2 && !dbl && `No doubling${surOn() ? ' or surrender' : ''} after a hit, so this chart leaves ${surOn() ? 'them' : 'Double'} out.`,
+      has('p') && dblOn() && st.set.das === 'no' && 'No double after split'].filter(Boolean).join(' · '),
+    dblOn() && !dbl && `No doubling${surOn() ? ' or surrender' : ''} after a hit, so this chart leaves ${surOn() ? 'them' : 'Double'} out.`,
     anyWeak && '◥ marks a hand you missed and are still practising.'].filter(Boolean);
   // --rows: every table row plus the lines of notes, so the stylesheet can make them all fit the screen.
   return `<table style="--rows:${count + notes.length}"><colgroup><col class="first"><col span="10"></colgroup>${html}`
@@ -745,7 +761,12 @@ $('peek').onclick = e => { if (tap() || e.detail === 0) peek($('chart').hidden);
 addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') peek(false); });
 
 for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => answer(b.dataset.a);
-for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => { st.level = +b.dataset.level; save(); deal(); };
+// Hand types toggle on and off; the last one can't be switched off.
+for (const b of document.querySelectorAll('[data-hand]')) b.onclick = () => {
+  const next = 'hsp'.split('').filter(t => has(t) !== (t === b.dataset.hand)).join('');
+  if (!next) return;
+  st.set.hands = next; save(); deal();
+};
 $('next').onclick = next;
 // A sideways swipe across the table moves the side buttons to that side, and Settings remembers it.
 let swipe;
@@ -783,17 +804,15 @@ function showStats(sel = dayKey()) {
   const say = k => of(k)[0] ? `${nice(k)}: ${of(k)[1]} of ${of(k)[0]} right (${pct(of(k))})` : `${nice(k)}: no hands yet`;
   const bar = (name, share, text) => `<div class="kind"><span>${name}</span><span><i style="width:${100 * share}%"></i></span><span>${text}</span></div>`;
   const line = (name, t = [0, 0]) => bar(name, t[0] ? t[1] / t[0] : 0, pct(t) + (t[0] ? ` · ${t[0]}` : ''));
-  const lv = l => document.querySelector(`[data-level="${l}"]`).textContent;
   const days = Array.from({ length: 14 }, (_, i) => dayKey(13 - i));
   $('stats-body').innerHTML = `<div class="tiles"><div><b>${pct(today)}</b>today · ${today[1]} of ${today[0]}</div>`
     + `<div><b>${streak}</b>day${streak === 1 ? '' : 's'} in a row</div><div><b>${pct(all)}</b>all time · ${all[0]} answers</div></div>`
     + `<div class="lab">Right answers a day, last 14 days<div class="bars">${days.map(k =>
       `<button type="button" data-day="${k}" aria-label="${say(k)}" aria-pressed="${k === sel}" style="--h:${of(k)[0] ? 100 * of(k)[1] / of(k)[0] : 0}%"${of(k)[0] ? '' : ' disabled'}></button>`).join('')}</div>`
     + `<div class="ends"><span>${nice(days[0])}</span><span>Today</span></div><p id="day" aria-live="polite">${say(sel)}</p></div>`
-    + `<div class="lab">Every hand once: this round, by level${[1, 2, 3, 4].map(l => { const all = scenarios(l), n = all.filter(o => st.done[o.k]).length;
-      return bar(lv(l), n / all.length, `${n} of ${all.length}${st.rounds[l] ? ` · ${st.rounds[l]}×` : ''}`); }).join('')}</div>`
-    + `<div class="lab">By level, all time${[1, 2, 3, 4].map(l => line(lv(l), st.levels[l])).join('')}</div>`
-    + `<div class="lab">By hand type, all time${[['h', 'Hard totals'], ['s', 'Soft hands'], ['p', 'Pairs']].map(([k, name]) => line(name, st.kinds[k])).join('')}</div>`;
+    + `<div class="lab">Every hand once: this round${TYPES.map(([t, name]) => { const all = scenarios(t), n = all.filter(o => st.done[o.k]).length;
+      return bar(name, n / all.length, `${n} of ${all.length}${st.rounds[t] ? ` · ${st.rounds[t]}×` : ''}`); }).join('')}</div>`
+    + `<div class="lab">Right answers by hand type, all time${TYPES.map(([t, name]) => line(name, st.kinds[t])).join('')}</div>`;
   for (const b of document.querySelectorAll('[data-day]')) b.onclick = () => showStats(b.dataset.day); // tap a day to read its numbers
 }
 $('progress').onclick = () => { showStats(); $('stats').showModal(); };
@@ -815,8 +834,11 @@ addEventListener('keydown', e => {
 });
 
 deal();
-// First run only: a screen that explains the four levels and lets you pick one. Closing it any way counts as seen.
-for (const b of document.querySelectorAll('[data-intro]')) b.onclick = () => { st.level = +b.dataset.intro; deal(); $('intro').close(); };
+// First run only: a screen with four starting points, each a mix of hands with doubling on or off. Closing it any way counts as seen.
+for (const b of document.querySelectorAll('[data-intro]')) b.onclick = () => {
+  [st.set.hands, st.set.dbl] = b.dataset.intro.split(',');
+  applySettings(); deal(); $('intro').close();
+};
 $('intro').onclose = () => { st.seen = true; save(); };
 if (!st.seen) $('intro').showModal();
 $('help').onclick = () => { $('settings').close(); $('intro').showModal(); }; // the same screen, on request

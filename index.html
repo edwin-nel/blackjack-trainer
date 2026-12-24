@@ -89,10 +89,6 @@
   #progress { flex: 1; min-width: 0; }
   /* Scoreboard: points won by you and by the dealer over the hands played out, like a match score. */
   #score { display: flex; align-items: center; gap: .4rem; margin: 0 .5rem; color: var(--muted); font-size: .8rem; white-space: nowrap; }
-  #score b span { display: inline-block; }
-  #score b span.tick { animation: tick .35s ease-out; } /* the side that just took points */
-  @keyframes tick { 40% { transform: scale(1.5); color: #fde047; } }
-  @media (prefers-reduced-motion: reduce) { #score b span.tick { animation: none; } }
   #score b { padding: .1rem .6rem; border-radius: .5rem; background: rgb(0 0 0 / .3); color: var(--ink); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
   #gear { min-height: 0; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; display: grid; place-items: center; background: transparent; color: var(--ink); }
   /* The table measures itself (container-type: size), so its cards can be sized from the room it really has.
@@ -700,7 +696,7 @@ function deal() {
 }
 
 const shown = new WeakSet(); // cards already on the table, so only a new one is animated
-let drawn = [], pts = null; // the cards behind the card elements now on screen, in order; and the points last shown
+let drawn = []; // the cards behind the card elements now on screen, in order
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function render() {
   const els = [...document.querySelectorAll('section .card')], was = new Map(els.map((el, i) => [drawn[i], el.getBoundingClientRect()]));
@@ -711,9 +707,7 @@ function render() {
   // Right answers lead, since strategy is what is being trained; the score from playing the hands out comes second,
   // as points won by you and by the dealer.
   $('progress').innerHTML = name + (h.length ? ` · <b>${right} of ${h.length}</b> right` : '') + ' ›';
-  const tick = i => pts && st.pts[i] > pts[i] ? ' class="tick"' : '';
-  $('score').innerHTML = `You <b><span${tick(0)}>${st.pts[0]}</span> : <span${tick(1)}>${st.pts[1]}</span></b> Dealer`;
-  pts = [...st.pts];
+  $('score').innerHTML = `You <b>${st.pts[0]} : ${st.pts[1]}</b> Dealer`;
 
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
   const dealer = cur.dealer || [cur.upCard];

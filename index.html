@@ -85,6 +85,10 @@
   #intro b { font-size: 1.05rem; }
   .kind i { display: block; height: .5rem; border-radius: 0 4px 4px 0; background: var(--muted); }
   #progress b { color: var(--ink); }
+  #progress { flex: 1; min-width: 0; }
+  /* Scoreboard: points won by you and by the dealer over the hands played out, like a match score. */
+  #score { display: flex; align-items: center; gap: .4rem; margin: 0 .5rem; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  #score b { padding: .1rem .6rem; border-radius: .5rem; background: rgb(0 0 0 / .3); color: var(--ink); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
   #gear { min-height: 0; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; display: grid; place-items: center; background: transparent; color: var(--ink); }
   /* The table measures itself (container-type: size), so its cards can be sized from the room it really has.
      --n is the most cards in any row (set by the script) and --m how many hands the player holds: 2 after a split. */
@@ -232,7 +236,7 @@
 <body>
 <main>
   <header>
-    <div class="top"><button id="progress" aria-haspopup="dialog"></button><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
+    <div class="top"><button id="progress" aria-haspopup="dialog"></button><div id="score"></div><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
   </header>
 
   <section aria-label="Table">
@@ -648,7 +652,8 @@ function render() {
   const name = st.set.hands.length === 3 ? 'All hands' : [...document.querySelectorAll('[data-hand][aria-pressed=true]')].map(b => b.textContent).join(' + ');
   // Right answers lead, since strategy is what is being trained; the score from playing the hands out comes second,
   // as points won by you and by the dealer.
-  $('progress').innerHTML = name + (h.length ? ` · <b>${right} of ${h.length}</b> right` : '') + ` · You ${st.pts[0]} · Dealer ${st.pts[1]} ›`;
+  $('progress').innerHTML = name + (h.length ? ` · <b>${right} of ${h.length}</b> right` : '') + ' ›';
+  $('score').innerHTML = `You <b>${st.pts[0]} : ${st.pts[1]}</b> Dealer`;
 
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
   const dealer = cur.dealer || [cur.upCard];

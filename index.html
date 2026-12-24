@@ -875,6 +875,8 @@ function play(a) {
       const cards = [c, draw()];
       return { cards, split: true, done: c.v === 11 || value(cards).total === 21 };
     }));
+    // Said out loud, or the hand ending at once looks like a fault in the game.
+    if (h.cards[0].v === 11) $('feedback').innerHTML += '<span class="result">Split aces get one card each and no more: that is the casino rule.</span>';
   } else {
     // Without soft hands in the mix, a hit never turns a low hand soft.
     if (a === 'R') h.gaveUp = true;

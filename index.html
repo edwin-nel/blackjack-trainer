@@ -25,6 +25,8 @@
 <link rel="apple-touch-startup-image" href="splash/1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
 <link rel="apple-touch-startup-image" href="splash/1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
 <title>Blackjack Trainer</title>
+<!-- The chosen felt is set before anything is drawn, so the app never flashes green first. -->
+<script>try { document.documentElement.dataset.felt = JSON.parse(localStorage['bj-trainer-v1']).set.felt; } catch (e) {}</script>
 <style>
   :root {
     --felt: #1c6b3c; --felt-dark: #0c3a1f; --ink: #f4f1e8; --muted: #b7c9bc;

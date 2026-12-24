@@ -79,6 +79,9 @@
   .kind { display: grid; grid-template-columns: 5.5rem 1fr 7rem; align-items: center; gap: .5rem; color: var(--ink); }
   .kind span:last-child { text-align: right; color: var(--muted); }
   #stats-body .lab:last-child { margin-bottom: 0; }
+  #guide p { margin: 0 0 .6rem; font-size: .95rem; line-height: 1.4; }
+  #guide p.lab { margin: 1rem 0 .4rem; text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; }
+  #guide h2 + p.lab { margin-top: 0; }
   #stats-body .worth { margin: .35rem 0 0; color: var(--ink); font-size: .95rem; text-transform: none; letter-spacing: 0; }
   #intro p { margin: 0 0 .75rem; color: var(--muted); font-size: .9rem; }
   #intro p:last-child { margin: .25rem 0 0; }
@@ -197,7 +200,8 @@
   dialog label, dialog .lab { display: grid; gap: .3rem; margin-bottom: .6rem; color: var(--muted); font-size: .9rem; }
   /* Settings sit two to a row so the panel fits the screen; notes and Reset take a full row. */
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .6rem; align-items: end; }
-  .two > small, #reset { grid-column: 1 / -1; }
+  .two > small, #reset, #how { grid-column: 1 / -1; }
+  #how { margin-top: .6rem; }
   .two > small { margin-bottom: .6rem; color: var(--muted); font-size: .8rem; }
   dialog select { min-width: 0; width: 100%; font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
   #help, #relock { margin-top: .6rem; }
@@ -214,7 +218,7 @@
   #buy { display: grid; gap: .1rem; padding: .6rem; font-weight: 400; font-size: .8rem; }
   #buy b { font-size: 1.05rem; }
   #restore, #later, #more { background: transparent; color: var(--ink); border: 1px solid var(--muted); }
-  #reset, #help, #relock { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  #reset, #how, #help, #relock { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   /* Bottom row: Hint, then the wider Strategy (chart) button. */
   .foot { grid-area: peek; display: grid; grid-template-columns: 1fr 2.5fr; gap: .5rem; }
   /* Hint sits on the same side as the answer buttons, under the thumb. */
@@ -382,6 +386,7 @@
     </select>
   </label>
   <button id="reset" type="button"></button>
+  <button id="how" type="button">How it works</button>
   <button id="help" type="button">Where to start</button>
   <button id="relock" type="button">Test: lock again</button>
   </div>
@@ -395,6 +400,28 @@
   <button data-intro="hs,yes"><b>3 · Add soft hands</b>Adds hands with an ace that counts as 11.</button>
   <button data-intro="hsp,yes"><b>4 · Everything</b>Adds pairs and splitting them into two hands.</button>
   <p>Under the gear, top right, you can pick any mix of hard hands, soft hands and pairs, and turn doubling on or off.</p>
+</dialog>
+<dialog id="guide" aria-labelledby="guide-title">
+  <h2 id="guide-title" tabindex="-1" autofocus>How it works</h2>
+  <p class="lab">The table</p>
+  <p><b>One split per hand.</b> A hand made by a split can't be split again.</p>
+  <p><b>Split aces get one card each</b> and stop there. An ace and a ten after a split is 21, not a blackjack.</p>
+  <p><b>21 ends your turn.</b> The hand stands by itself.</p>
+  <p><b>Double and Surrender are for your first two cards.</b> They grey out after a hit. After a split, Surrender is gone, and Double follows the "Double after split" setting.</p>
+  <p><b>The dealer stops if you are out.</b> When every hand of yours has bust or surrendered, the dealer shows the hidden card and draws no more.</p>
+  <p><b>No blackjacks.</b> You are never dealt one, because there is nothing to decide. The dealer never has one either, unless you set "Dealer's hole card" to No.</p>
+  <p class="lab">What you are dealt</p>
+  <p><b>Every hand once.</b> A round takes you through each hand of a type one time, then starts again. The cards are not random.</p>
+  <p><b>Missed hands come back.</b> About half your deals are hands you got wrong, until you have answered each one right three times. The chart marks them with ◥.</p>
+  <p><b>Three-card hands.</b> A few hands are dealt as three cards, where not being able to double changes the play.</p>
+  <p><b>Insurance.</b> Against an ace the dealer sometimes offers it. The answer is always no.</p>
+  <p><b>Only what you practise.</b> With soft hands or pairs switched off, you are not dealt them, and a hit will not turn a low hand soft.</p>
+  <p class="lab">Scores</p>
+  <p><b>Right answers</b> (top left) count your last 50 plays for the mix of hands you have chosen. A play made after a hint or a look at the chart counts as a miss.</p>
+  <p><b>You against the dealer</b> (top middle) counts bets won and lost. A double counts 2, a surrender a half. Luck moves it far more than skill does.</p>
+  <p><b>The cost of a mistake</b> is the average loss in bets from that play, worked out exactly for your rules.</p>
+  <p class="lab">Handy to know</p>
+  <p>Tap the table for the next hand. Swipe left or right to move the answer buttons. With the chart open, tap its top row or left column to turn the order round.</p>
 </dialog>
 <dialog id="pay" aria-labelledby="pay-title">
   <h2 id="pay-title" tabindex="-1" autofocus>Unlock everything</h2>
@@ -877,6 +904,7 @@ function play(a) {
     }));
     // Said out loud, or the hand ending at once looks like a fault in the game.
     if (h.cards[0].v === 11) $('feedback').innerHTML += '<span class="result">Split aces get one card each and no more: that is the casino rule.</span>';
+    else if (cur.hands.some(x => x.split && x.cards[0].v === x.cards[1].v)) $('feedback').innerHTML += '<span class="result">A split hand can\'t be split again: one split per hand.</span>';
   } else {
     // Without soft hands in the mix, a hit never turns a low hand soft.
     if (a === 'R') h.gaveUp = true;
@@ -917,7 +945,7 @@ function finish() {
       : t > dt ? `You win, ${t} against ${dt}.`
       : t < dt ? `You lose, ${t} against ${dt}.`
       : `Push at ${t}.`);
-  }).join('<br>') + '</span>';
+  }).join('<br>') + (dt < 17 ? '<br>The dealer has nothing left to beat, so draws no more.' : '') + '</span>';
   save();
   render();
 }
@@ -1134,6 +1162,7 @@ for (const id of ['buy', 'restore']) $(id).onclick = () => { unlock(); save(); a
 $('later').onclick = () => $('pay').close();
 $('relock').onclick = () => { lock(); save(); applySettings(); deal(); };
 for (const l of document.querySelectorAll('label[data-pro]')) l.addEventListener('click', e => { if (!st.pro) { e.preventDefault(); pay(); } });
+$('how').onclick = () => { $('settings').close(); $('guide').showModal(); };
 $('help').onclick = () => { $('settings').close(); $('intro').showModal(); }; // the same screen, on request
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // fails on file://, which is fine
 </script>

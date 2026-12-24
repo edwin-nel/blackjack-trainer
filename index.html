@@ -12,6 +12,25 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon.svg">
 <!-- iOS launch images: plain felt, one per iPhone screen size, so the app does not open on white (iOS ignores the manifest background colour). shortcut: portrait iPhones only, add sizes here for iPad or new screens -->
+<!-- iPads, upright and sideways -->
+<link rel="apple-touch-startup-image" href="splash/1488x2266.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/2266x1488.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="splash/1536x2048.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/2048x1536.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="splash/1620x2160.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/2160x1620.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="splash/1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/2360x1640.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="splash/1668x2224.png" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/2224x1668.png" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="splash/1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/2388x1668.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="splash/1668x2420.png" media="(device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/2420x1668.png" media="(device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="splash/2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/2732x2048.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="splash/2064x2752.png" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/2752x2064.png" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
 <link rel="apple-touch-startup-image" href="splash/750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
 <link rel="apple-touch-startup-image" href="splash/1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
 <link rel="apple-touch-startup-image" href="splash/1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
@@ -43,6 +62,12 @@
   /* --app-h is the app's height, which the script corrects on some iOS home-screen apps (see fitScreen).
      --sat lets that script read the top safe-area inset. */
   html { background: var(--felt-dark); --app-h: 100dvh; --sat: env(safe-area-inset-top, 0px); overscroll-behavior: none; }
+  /* Tablets: the same layout, drawn larger. Every size in this sheet is in rem, so one bigger root size scales the table,
+     cards, buttons and panels together; it is the largest that fits both the width (30rem) and the height (46rem).
+     Sideways the page runs edge to edge, so the answer buttons sit under a thumb at the side of the screen.
+     --cap holds the cards a little under their largest, which leaves bare felt for the printing. */
+  @media (min-width: 700px) and (min-height: 600px) { html { font-size: min(100vw / 30, 100vh / 46); --cap: 7.6rem; } body main { max-width: none; } }
+  #gear svg { width: 1.5rem; height: 1.5rem; }
   html.tall { overflow: hidden; } /* the page is then taller than the reported viewport on purpose and must not scroll */
   body {
     margin: 0; min-height: var(--app-h); display: grid; justify-items: center;
@@ -134,7 +159,7 @@
      and narrow enough for the longest row.
      shortcut: container units and :has() need Safari 16 (2022) or newer; add a vh-based size if older phones must work. */
   .hand {
-    --cw: min(calc((100cqh - 5.8rem - (var(--m) - 1) * var(--gap)) / (var(--m) + 1) / 1.4), calc(100cqw / var(--fit)), 10rem);
+    --cw: min(calc((100cqh - 5.8rem - (var(--m) - 1) * var(--gap)) / (var(--m) + 1) / 1.4), calc(100cqw / var(--fit)), var(--cap, 10rem));
     display: flex; justify-content: center;
   }
   .card + .card { margin-left: calc(var(--cw) * .06); }
@@ -809,9 +834,10 @@ function printing() {
   const top = box('dealer').bottom, bottom = box('plabel').top;
   arc.style.top = (top + bottom) / 2 - s.top + 'px';
   // The arc is drawn 400 wide by 38 high. In a narrow gap it is drawn smaller, down to where the lettering gets too small to read.
-  const w = Math.min(s.width, 384, (bottom - top - 4) * 400 / 38);
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize); // 16 on a phone, more on a tablet
+  const w = Math.min(s.width, 24 * rem, (bottom - top - 4) * 400 / 38);
   arc.style.width = w + 'px';
-  arc.hidden = w < 220;
+  arc.hidden = w < 13.75 * rem;
   house.hidden = s.bottom - box('player').bottom < house.offsetHeight + 4;
 }
 addEventListener('resize', printing);

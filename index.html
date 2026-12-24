@@ -198,6 +198,9 @@
   #reset, #help, #relock { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   /* Bottom row: Hint, then the wider Strategy (chart) button. */
   .foot { grid-area: peek; display: grid; grid-template-columns: 1fr 2.5fr; gap: .5rem; }
+  /* Hint sits on the same side as the answer buttons, under the thumb. */
+  body[data-btn="right"] .foot { grid-template-columns: 2.5fr 1fr; }
+  body[data-btn="right"] #hint { order: 1; }
   #hint, #peek { min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   /* The play a hint points at: a yellow ring that pulses twice, on the button itself so the thumb learns where it is. */
   .actions button.hinted { outline: 4px solid #fde047; outline-offset: 2px; animation: pulse .6s 2; }

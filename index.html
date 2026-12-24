@@ -736,6 +736,7 @@ function deal() {
   // The dealer has already checked for blackjack, so the hidden card never makes 21. With no hole card, the second card can be anything.
   cur = { up, upCard, hole: draw(v => nh() || v + up !== 21), nh: nh(), dealer: null, k, hands: [{ cards }], i: 0, phase: 'ask', at: Date.now() };
   // Against an ace the dealer sometimes offers insurance first: one time in three, or every time while you still owe right answers.
+  if (three) notes.push(`Three-card hand: as if you had already hit, so ${surOn() ? 'Double and Surrender are' : 'Double is'} gone.`); // otherwise it looks like the app hit for you
   if (up === 11 && INS && (st.ins || Math.random() < 1 / 3)) { cur.phase = 'ins'; notes.push('The dealer shows an ace. Take insurance?'); }
   $('feedback').textContent = notes.join(' ');
   $('feedback').className = notes.length ? 'note' : '';

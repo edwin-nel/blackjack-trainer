@@ -110,16 +110,14 @@
     display: grid; align-content: space-evenly; justify-items: center; gap: 1rem; position: relative;
   }
   /* Printed on the felt like a real table: the arc between the dealer and you, and the house rule along the bottom.
-     The arc takes no height of its own, so the cards keep their size; it lies under them where they meet. */
-  #arc { height: 0; width: min(100%, 24rem); pointer-events: none; }
-  #arc svg { display: block; width: 100%; transform: translateY(-50%); overflow: visible; fill: var(--print); opacity: .8; }
+     Neither takes any room, so the cards keep their size; the script shows each only where the felt is bare (see printing). */
+  #arc { position: absolute; left: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+  #arc svg { display: block; width: 100%; fill: var(--print); opacity: .8; }
   #arc path { fill: none; stroke: var(--print); stroke-width: 1.5; }
   #arc text { font: 700 13px Georgia, serif; letter-spacing: 2px; }
   #house { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; pointer-events: none; color: var(--print); opacity: .7;
     font: 600 .6rem Georgia, serif; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
   .row { position: relative; } /* cards and labels lie on top of the printing */
-  @container (max-height: 27rem) { #arc, #house { display: none; } } /* no room for decoration on a short table */
-  section:has(.hand + .hand) :is(#arc, #house) { display: none; } /* nor once a split has put two hands on it */
   section:has(.hand + .hand) { --m: 2; }
   /* Two cards sit side by side. From its third card on, a hand is fanned like on a real table, each card covering
      15% of the one before, so a hit doesn't shrink everything; 15% still leaves every rank in full view.
@@ -296,7 +294,7 @@
   <section aria-label="Table">
     <div id="house" aria-hidden="true"></div>
     <div class="row"><span class="label" id="dlabel">Dealer shows</span><div id="dealer" class="cards"></div></div>
-    <div id="arc" aria-hidden="true"><svg viewBox="0 0 400 56"><path id="arc-line" style="stroke:none" d="M10,6 Q200,50 390,6"/><path d="M4,-10 Q200,36 396,-10"/><path d="M14,22 Q200,64 386,22"/><text><textPath href="#arc-line" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text></svg></div>
+    <div id="arc" aria-hidden="true"><svg viewBox="0 0 400 38"><path id="arc-line" style="stroke:none" d="M10,14 Q200,36 390,14"/><path d="M4,1 Q200,23 396,1"/><path d="M14,26 Q200,48 386,26"/><text><textPath href="#arc-line" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text></svg></div>
     <div class="row"><span class="label" id="plabel"></span><div id="player" class="cards"></div></div>
   </section>
 
@@ -802,6 +800,20 @@ function deal() {
   render();
 }
 
+// The printing shows only where the felt is bare, so it never runs under a card or a label:
+// the arc needs the gap between the dealer's cards and your label, the house rule the strip under your cards.
+function printing() {
+  const s = document.querySelector('section').getBoundingClientRect(), box = id => $(id).getBoundingClientRect(), arc = $('arc'), house = $('house');
+  arc.hidden = house.hidden = false;
+  const top = box('dealer').bottom, bottom = box('plabel').top;
+  arc.style.top = (top + bottom) / 2 - s.top + 'px';
+  // The arc is drawn 400 wide by 38 high. In a narrow gap it is drawn smaller, down to where the lettering gets too small to read.
+  const w = Math.min(s.width, 384, (bottom - top - 4) * 400 / 38);
+  arc.style.width = w + 'px';
+  arc.hidden = w < 220;
+  house.hidden = s.bottom - box('player').bottom < house.offsetHeight + 4;
+}
+addEventListener('resize', printing);
 const shown = new WeakSet(); // cards already on the table, so only a new one is animated
 let drawn = []; // the cards behind the card elements now on screen, in order
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -838,6 +850,7 @@ function render() {
     if (drawn[i] && a && Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 2)
       el.animate({ translate: [`${a.left + a.width / 2 - b.left - b.width / 2}px ${a.top + a.height / 2 - b.top - b.height / 2}px`, '0 0'] }, { duration: 200, easing: 'ease-out' });
   });
+  printing();
   $('plabel').innerHTML = over ? `You have <b>${cur.hands.map(x => label(x, true)).join(' and ')}</b>`
     : `You have <b>${label(hand())}</b>` + (multi ? ` · hand ${cur.i + 1} of ${cur.hands.length}` : '');
 

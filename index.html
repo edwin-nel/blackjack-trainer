@@ -145,7 +145,6 @@
   @keyframes glow { to { box-shadow: 0 0 0 calc(var(--cw) * .03) #fde047, 0 0 calc(var(--cw) * .28) #fde047; } }
   @keyframes dim { to { opacity: .55; } }
   @media (prefers-reduced-motion: reduce) { .hand.won .card, .hand.lost { animation-duration: 0s; animation-delay: 0s; } }
-  .ghost { position: fixed; margin: 0 !important; pointer-events: none; z-index: 1; } /* an old card on its way off the table */
   .card.wide { font-size: calc(var(--cw) * .56); letter-spacing: -.06em; } /* "10" is two characters */
   /* Small suit in two opposite corners, like a real card. */
   .card i { position: absolute; top: calc(var(--cw) * .03); left: calc(var(--cw) * .05); font-style: normal; font-size: calc(var(--cw) * .35); line-height: 1; letter-spacing: 0; }
@@ -705,14 +704,6 @@ let drawn = [], pts = null; // the cards behind the card elements now on screen,
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function render() {
   const els = [...document.querySelectorAll('section .card')], was = new Map(els.map((el, i) => [drawn[i], el.getBoundingClientRect()]));
-  // Table clear: on a new deal the old cards drop away and fade while the new ones arrive.
-  if (els.length && !shown.has(cur.upCard) && !calm.matches) for (const el of els) {
-    const g = el.cloneNode(true), r = el.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
-    g.classList.remove('in', 'flip'); g.classList.add('ghost');
-    g.style.cssText = `--cw:${w}px;left:${r.left + r.width / 2 - w / 2}px;top:${r.top + r.height / 2 - h / 2}px`;
-    document.body.append(g);
-    g.animate({ translate: ['0 0', '0 35%'], opacity: [1, 0] }, { duration: 200, easing: 'ease-in' }).onfinish = () => g.remove();
-  }
   const h = st.hist[mode()] ||= [], right = h.filter(Boolean).length;
   for (const b of document.querySelectorAll('[data-hand]')) b.setAttribute('aria-pressed', has(b.dataset.hand));
   // The choice of hands lives in Settings, so the top line says what you are practising.

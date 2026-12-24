@@ -161,8 +161,13 @@
   dialog::backdrop { background: rgb(0 0 0 / .6); }
   dialog h2 { margin: 0 0 1rem; font-size: 1.2rem; outline: 0; } /* takes focus on open, so no button shows a focus ring */
   dialog label, dialog .lab { display: grid; gap: .3rem; margin-bottom: .6rem; color: var(--muted); font-size: .9rem; }
-  dialog select { font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
+  /* Settings sit two to a row so the panel fits the screen; notes and Reset take a full row. */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .6rem; align-items: end; }
+  .two > small, #reset { grid-column: 1 / -1; }
+  .two > small { margin-bottom: .6rem; color: var(--muted); font-size: .8rem; }
+  dialog select { min-width: 0; width: 100%; font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
   #help, #relock { margin-top: .6rem; }
+  body:not(.pro) #help { grid-column: 1 / -1; }
   /* Paywall (simulated). Locked controls are dimmed, carry a padlock, and open the unlock panel when tapped. */
   body:not(.pro) #relock { display: none; }
   body:not(.pro) :is(label[data-pro], [data-hand]:not([data-hand=h]), [data-intro]:not([data-intro="h,no"])) { position: relative; }
@@ -243,13 +248,14 @@
       <button data-hand="p">Pairs</button>
     </div>
   </div>
+  <div class="two">
   <label data-pro>Double
     <select data-set="dbl">
-      <option value="no">Off: hit or stand only</option>
+      <option value="no">Off</option>
       <option value="yes">On</option>
     </select>
   </label>
-  <label data-pro>Decks in the shoe
+  <label data-pro>Decks
     <select data-set="decks">
       <option value="1">1 deck</option>
       <option value="2">2 decks</option>
@@ -267,13 +273,13 @@
       <option value="h">Hits</option>
     </select>
   </label>
-  <label data-pro>Double after a split
+  <label data-pro>Double after split
     <select data-set="das">
       <option value="yes">Allowed</option>
       <option value="no">Not allowed</option>
     </select>
   </label>
-  <label data-pro>Surrender (give up for half the bet)
+  <label data-pro>Surrender
     <select data-set="sur">
       <option value="no">Not allowed</option>
       <option value="yes">Allowed</option>
@@ -281,33 +287,34 @@
   </label>
   <label>Answer buttons
     <select data-set="btn">
-      <option value="bottom">Along the bottom</option>
-      <option value="left">Down the left side</option>
-      <option value="right">Down the right side</option>
+      <option value="bottom">Bottom</option>
+      <option value="left">Left side</option>
+      <option value="right">Right side</option>
     </select>
-    <small>Or swipe left or right across the table to move them.</small>
   </label>
-  <label>Chart button
+  <small>Swiping left or right across the table also moves the answer buttons.</small>
+  <label>Chart opens on
     <select data-set="peek">
-      <option value="hold">Hold to open, release to close</option>
-      <option value="tap">Tap to open, tap to close</option>
+      <option value="hold">Hold</option>
+      <option value="tap">Tap</option>
     </select>
   </label>
-  <label>Chart: dealer's card, left to right
+  <label>Chart: dealer
     <select data-set="cols">
-      <option value="asc">Lowest first (2 to A)</option>
-      <option value="desc">Highest first (A to 2)</option>
+      <option value="asc">2 to A</option>
+      <option value="desc">A to 2</option>
     </select>
   </label>
-  <label>Chart: your hand, top to bottom
+  <label>Chart: your hand
     <select data-set="rows">
-      <option value="desc">Highest first</option>
-      <option value="asc">Lowest first</option>
+      <option value="desc">High to low</option>
+      <option value="asc">Low to high</option>
     </select>
   </label>
   <button id="reset" type="button"></button>
   <button id="help" type="button">Where to start</button>
   <button id="relock" type="button">Test: lock again</button>
+  </div>
 </dialog>
 
 <dialog id="intro" aria-labelledby="intro-title">

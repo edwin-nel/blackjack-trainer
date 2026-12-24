@@ -46,7 +46,7 @@
   main {
     /* One grid for every layout: top line, table, feedback, answer buttons, chart button.
        The table gets all the height the other rows leave, and the cards are sized from it. */
-    width: 100%; max-width: 30rem; min-height: var(--app-h); display: grid; gap: .75rem;
+    width: 100%; max-width: 30rem; min-height: var(--app-h); display: grid; gap: .5rem;
     grid-template: "head" auto "table" 1fr "fb" auto "ctl" auto "peek" auto / minmax(0, 1fr);
     padding: max(.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
@@ -127,19 +127,18 @@
   /* Room is kept free for the feedback, so the cards don't change size when it appears.
      The strategy verdict leads: a tick or cross and the play as a chip in its chart colour. A fault shows your play
      struck out beside the right one, in a red-edged panel. The reason follows; how the hand ended is small, underneath. */
-  #feedback { grid-area: fb; margin: 0; min-height: 7.4em; padding: .5rem .6rem; border: 2px solid transparent; border-radius: .75rem; text-align: center; text-wrap: balance; display: grid; align-content: start; gap: .3rem; }
+  #feedback { grid-area: fb; margin: 0; min-height: 6.6em; padding: .3rem .6rem; border: 2px solid transparent; border-radius: .75rem; text-align: center; text-wrap: balance; line-height: 1.3; display: grid; align-content: start; gap: .15rem; }
   #feedback.note { color: var(--muted); }
   #feedback.bad { border-color: var(--bad); background: rgb(127 29 29 / .35); animation: nudge .3s; }
   @keyframes nudge { 25% { translate: -.4rem; } 75% { translate: .4rem; } }
   @media (prefers-reduced-motion: reduce) { #feedback.bad { animation: none; } }
-  .verdict { display: flex; justify-content: center; align-items: center; gap: .5rem; font-size: 1.15rem; font-weight: 700; }
+  .verdict { display: flex; justify-content: center; align-items: center; gap: .5rem; font-size: 1.05rem; font-weight: 700; }
   .verdict i { font-style: normal; font-size: 1.4rem; line-height: 1; }
   #feedback.ok .verdict i { color: var(--ok); }
   #feedback.bad .verdict i { color: var(--bad); }
-  .chip { padding: .15rem .7rem; border-radius: 2rem; color: var(--black); }
+  .chip { padding: .1rem .7rem; border-radius: 2rem; color: var(--black); }
   s.chip { color: var(--bad); border: 1px solid var(--bad); text-decoration-thickness: 2px; font-weight: 600; }
   .result { color: var(--muted); font-size: .85rem; }
-  .result b { color: var(--ink); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .actions { grid-area: ctl; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
   /* Setting "buttons down the side": the answer buttons become a narrow column beside the cards.
@@ -150,9 +149,9 @@
      bending when the phone is held in one hand. Every button keeps its own slot on every level, so nothing moves under the thumb. */
   body:not([data-btn="bottom"]) .actions {
     /* The middle of the screen is the thumb's resting place, so the halfway line runs between Hit and Stand.
-       The box runs from the top of the table (3.5rem is the top line and its gap) to one button and half a gap
+       The box runs from the top of the table (3.25rem is the top line and its gap) to one button and half a gap
        below the middle, and the buttons sit at its bottom. */
-    align-self: start; min-height: 0; height: min(100%, var(--app-h) / 2 - max(.75rem, env(safe-area-inset-top)) - 3.5rem + 4.625rem);
+    align-self: start; min-height: 0; height: min(100%, var(--app-h) / 2 - max(.75rem, env(safe-area-inset-top)) - 3.25rem + 4.625rem);
     grid-auto-flow: row; grid-template-rows: repeat(5, minmax(0, 4.25rem)); align-content: end; gap: .75rem;
   }
   body:not([data-btn="bottom"]) .actions button { min-height: 0; font-size: 1.05rem; }
@@ -750,7 +749,7 @@ function finish() {
       : dt > 21 ? `Dealer busts with ${dt}. You win with ${t}.`
       : t > dt ? `You win, ${t} against ${dt}.`
       : t < dt ? `You lose, ${t} against ${dt}.`
-      : `Push at ${t}.`) + ` <b>${signed(pts)}</b>`;
+      : `Push at ${t}.`);
   }).join('<br>') + '</span>';
   save();
   render();

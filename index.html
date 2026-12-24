@@ -267,7 +267,6 @@
       <option value="bottom">Along the bottom</option>
       <option value="left">Down the left side</option>
       <option value="right">Down the right side</option>
-      <option value="auto">Auto</option>
     </select>
     <small>Or swipe left or right across the table to move them.</small>
   </label>
@@ -462,6 +461,8 @@ const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 let st = { level: 1, hist: {}, miss: {}, score: 0, days: {}, kinds: {}, levels: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
 st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
+if (st.set.btn === 'auto') st.set.btn = 'right'; // Auto (tilt sensor) was removed; swiping replaced it
+delete st.set.motion;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 // cur = the hand in play: { up, upCard, hole, dealer, hands: [{ cards, split, doubled, done }], i, phase, k, at }
@@ -736,38 +737,7 @@ addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') peek(false); }
 for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => answer(b.dataset.a);
 for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => { st.level = +b.dataset.level; save(); deal(); };
 $('next').onclick = next;
-// Auto button side. Lying on your left shoulder turns the phone's left edge down and puts the buttons on the right,
-// the upper side, where the free hand is; the other shoulder mirrors it. Held upright or flat, the last side stays.
-let side = 'right', sensing = false;
-const btnSide = () => st.set.btn === 'auto' ? side : st.set.btn;
-// "Up" along the screen's left-to-right axis, from the orientation angles: -1 = left edge straight down, +1 = right edge.
-const lean = (beta, gamma) => Math.cos(beta * Math.PI / 180) * Math.sin(gamma * Math.PI / 180);
-for (const [b, g, want] of [[0, -90, -1], [180, 90, -1], [0, 90, 1], [60, 0, 0], [0, 0, 0]])
-  if (Math.abs(lean(b, g) - want) > 1e-9) throw new Error('lean self-check failed');
-function onTilt(e) {
-  if (st.set.btn !== 'auto' || e.beta == null) return;
-  const l = lean(e.beta, e.gamma), tipped = Math.abs(l) >= .5; // .5 = tipped 30 degrees to one side; less keeps the last side
-  if (tipped) side = l < 0 ? 'right' : 'left';
-  document.body.dataset.btn = side; // swaps at once: you roll over, the buttons follow
-}
-addEventListener('deviceorientation', onTilt);
-// iOS hands out orientation only after a system prompt, and the prompt needs a tap. It is asked for only once you
-// have picked Auto in Settings yourself (st.set.motion), never for the default: there and then, and on the first tap
-// of later launches in case iOS forgot the answer. If refused, the buttons stay on the right.
-function askMotion() {
-  if (st.set.btn !== 'auto' || !st.set.motion || sensing) return;
-  const ask = window.DeviceOrientationEvent?.requestPermission;
-  if (!ask) return void (sensing = true); // other phones need no permission
-  ask.call(DeviceOrientationEvent).then(() => {
-    sensing = true;
-    // Some iOS versions only deliver to a listener added after the grant.
-    removeEventListener('deviceorientation', onTilt);
-    addEventListener('deviceorientation', onTilt);
-  }, () => {}); // a refusal settles it; an error (no tap yet) is retried
-}
-addEventListener('click', askMotion);
-// A sideways swipe across the table moves the side buttons to that side: no sensor, so no permission prompt.
-// In Auto it sets the side until the phone is next tipped over; otherwise it changes the setting itself.
+// A sideways swipe across the table moves the side buttons to that side, and Settings remembers it.
 let swipe;
 const table = document.querySelector('main');
 table.addEventListener('touchstart', e => { const t = e.touches[0]; swipe = [t.clientX, t.clientY, Date.now()]; }, { passive: true });
@@ -775,19 +745,18 @@ table.addEventListener('touchend', e => {
   const t = e.changedTouches[0], dx = t.clientX - swipe[0], dy = t.clientY - swipe[1];
   // A swipe is quick, at least 60px long and clearly more sideways than up or down. The bottom layout has no side to move to.
   if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - swipe[2] > 600 || st.set.btn === 'bottom') return;
-  const to = dx > 0 ? 'right' : 'left';
-  if (st.set.btn === 'auto') side = to; else { st.set.btn = to; save(); }
+  st.set.btn = dx > 0 ? 'right' : 'left';
+  save();
   applySettings();
 }, { passive: true });
 function applySettings() {
-  document.body.dataset.btn = btnSide();
+  document.body.dataset.btn = st.set.btn;
   document.body.dataset.peek = st.set.peek;
   for (const el of document.querySelectorAll('[data-set]')) el.value = st.set[el.dataset.set];
 }
 for (const el of document.querySelectorAll('[data-set]')) el.onchange = () => {
   st.set[el.dataset.set] = el.value;
-  if (el.dataset.set === 'btn' && el.value === 'auto') st.set.motion = true;
-  save(); applySettings(); render(); askMotion();
+  save(); applySettings(); render();
 };
 $('gear').onclick = () => $('settings').showModal();
 

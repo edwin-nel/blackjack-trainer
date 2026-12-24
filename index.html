@@ -786,8 +786,8 @@ function chartHtml() {
     anyWeak && '◥ marks a hand you missed and are still practising.'].filter(Boolean);
   // --rows: every table row plus the lines of notes, so the stylesheet can make them all fit the screen.
   const first = show('p') ? 13 : 10; // the label column is only as wide as its longest label: "10,10" with pairs, else "17+"
-  // An empty column of the same width on the right keeps the coloured grid in the centre of the screen.
-  return `<table style="--rows:${count + notes.length}"><colgroup><col style="width:${first}%"><col span="10" style="width:${(100 - 2 * first) / 10}%"><col style="width:${first}%"></colgroup>${html}`
+  // An empty column half as wide on the right pulls the coloured grid towards the centre without shrinking the cells much.
+  return `<table style="--rows:${count + notes.length}"><colgroup><col style="width:${first}%"><col span="10" style="width:${(100 - 1.5 * first) / 10}%"><col style="width:${first / 2}%"></colgroup>${html}`
     + `<caption>${notes.join('<br>')}</caption></table>`;
 }
 

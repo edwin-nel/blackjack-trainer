@@ -799,7 +799,16 @@ function peek(on) {
 const tap = () => st.set.peek === 'tap'; // setting: the chart opens and closes on a tap instead of only while held
 $('peek').onpointerdown = () => tap() || peek(true);
 for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => tap() || peek(false));
-$('chart').onclick = () => peek(false); // only reachable in tap mode, where the open chart takes taps (see stylesheet)
+// Only reachable in tap mode, where the open chart takes taps (see stylesheet). A tap on a dealer card in the header
+// row, or on a hand in the header column, flips that order (high to low, low to high); any other tap closes the chart.
+$('chart').onclick = e => {
+  const head = e.target.closest('th[scope]');
+  if (!head) return peek(false);
+  const k = head.scope === 'col' ? 'cols' : 'rows';
+  st.set[k] = st.set[k] === 'asc' ? 'desc' : 'asc';
+  save(); applySettings();
+  $('chart').innerHTML = chartHtml();
+};
 $('peek').oncontextmenu = e => e.preventDefault();
 $('peek').onclick = e => { if (tap() || e.detail === 0) peek($('chart').hidden); }; // keyboard and screen readers can't hold, so they toggle
 addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') peek(false); });

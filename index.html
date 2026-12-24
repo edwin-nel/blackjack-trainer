@@ -89,6 +89,10 @@
   #progress { flex: 1; min-width: 0; }
   /* Scoreboard: points won by you and by the dealer over the hands played out, like a match score. */
   #score { display: flex; align-items: center; gap: .4rem; margin: 0 .5rem; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  #score b span { display: inline-block; }
+  #score b span.tick { animation: tick .35s ease-out; } /* the side that just took points */
+  @keyframes tick { 40% { transform: scale(1.5); color: #fde047; } }
+  @media (prefers-reduced-motion: reduce) { #score b span.tick { animation: none; } }
   #score b { padding: .1rem .6rem; border-radius: .5rem; background: rgb(0 0 0 / .3); color: var(--ink); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
   #gear { min-height: 0; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; display: grid; place-items: center; background: transparent; color: var(--ink); }
   /* The table measures itself (container-type: size), so its cards can be sized from the room it really has.
@@ -133,6 +137,15 @@
   @keyframes flip { 50% { transform: perspective(40rem) rotateY(90deg); } }
   @keyframes unhide { 50%, to { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .card.in, .card.flip, .card.flip::after { animation: none; } .card.flip::after { display: none; } }
+  /* The card you get on a double lies sideways, as at a real table; shrunk so it still fits its place in the row. */
+  .card.side { transform: rotate(90deg) scale(.72); }
+  /* Once the hole card has turned, the winning side's cards glow and the losing side dims. */
+  .hand.won .card { animation: glow .3s .4s forwards; }
+  .hand.lost { animation: dim .3s .4s forwards; }
+  @keyframes glow { to { box-shadow: 0 0 0 calc(var(--cw) * .03) #fde047, 0 0 calc(var(--cw) * .28) #fde047; } }
+  @keyframes dim { to { opacity: .55; } }
+  @media (prefers-reduced-motion: reduce) { .hand.won .card, .hand.lost { animation-duration: 0s; animation-delay: 0s; } }
+  .ghost { position: fixed; margin: 0 !important; pointer-events: none; z-index: 1; } /* an old card on its way off the table */
   .card.wide { font-size: calc(var(--cw) * .56); letter-spacing: -.06em; } /* "10" is two characters */
   /* Small suit in two opposite corners, like a real card. */
   .card i { position: absolute; top: calc(var(--cw) * .03); left: calc(var(--cw) * .05); font-style: normal; font-size: calc(var(--cw) * .35); line-height: 1; letter-spacing: 0; }
@@ -688,7 +701,18 @@ function deal() {
 }
 
 const shown = new WeakSet(); // cards already on the table, so only a new one is animated
+let drawn = [], pts = null; // the cards behind the card elements now on screen, in order; and the points last shown
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function render() {
+  const els = [...document.querySelectorAll('section .card')], was = new Map(els.map((el, i) => [drawn[i], el.getBoundingClientRect()]));
+  // Table clear: on a new deal the old cards drop away and fade while the new ones arrive.
+  if (els.length && !shown.has(cur.upCard) && !calm.matches) for (const el of els) {
+    const g = el.cloneNode(true), r = el.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    g.classList.remove('in', 'flip'); g.classList.add('ghost');
+    g.style.cssText = `--cw:${w}px;left:${r.left + r.width / 2 - w / 2}px;top:${r.top + r.height / 2 - h / 2}px`;
+    document.body.append(g);
+    g.animate({ translate: ['0 0', '0 35%'], opacity: [1, 0] }, { duration: 200, easing: 'ease-in' }).onfinish = () => g.remove();
+  }
   const h = st.hist[mode()] ||= [], right = h.filter(Boolean).length;
   for (const b of document.querySelectorAll('[data-hand]')) b.setAttribute('aria-pressed', has(b.dataset.hand));
   // The choice of hands lives in Settings, so the top line says what you are practising.
@@ -696,7 +720,9 @@ function render() {
   // Right answers lead, since strategy is what is being trained; the score from playing the hands out comes second,
   // as points won by you and by the dealer.
   $('progress').innerHTML = name + (h.length ? ` · <b>${right} of ${h.length}</b> right` : '') + ' ›';
-  $('score').innerHTML = `You <b>${st.pts[0]} : ${st.pts[1]}</b> Dealer`;
+  const tick = i => pts && st.pts[i] > pts[i] ? ' class="tick"' : '';
+  $('score').innerHTML = `You <b><span${tick(0)}>${st.pts[0]}</span> : <span${tick(1)}>${st.pts[1]}</span></b> Dealer`;
+  pts = [...st.pts];
 
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
   const dealer = cur.dealer || [cur.upCard];
@@ -706,10 +732,20 @@ function render() {
   const put = (c, i, flip) => { const fresh = !shown.has(c); shown.add(c);
     return !fresh ? c.html : c.html.replace('class="card', `${cur.dealer && !flip ? `style="--wait:${.12 * i}s" ` : ''}class="card ${flip ? 'flip' : 'in'}`); };
   const fresh = !shown.has(cur.upCard);
-  $('dealer').innerHTML = row([...dealer.map((c, i) => put(c, i, c === cur.hole)), ...(cur.dealer ? [] : [`<div class="card back${fresh ? ' in' : ''}" role="img" aria-label="face-down card"></div>`])]);
-  $('player').innerHTML = cur.hands.map((x, j) => row(x.cards.map(c => put(c)), multi && !over && j !== cur.i ? ' waiting' : '')).join('');
+  const tone = n => n > 0 ? ' won' : n < 0 ? ' lost' : '';
+  // The dealer's cards are marked only when every hand went the same way.
+  const all = over ? cur.hands.map(x => x.res) : [0], dres = all.every(n => n === all[0]) ? -all[0] : 0;
+  $('dealer').innerHTML = row([...dealer.map((c, i) => put(c, i, c === cur.hole)), ...(cur.dealer ? [] : [`<div class="card back${fresh ? ' in' : ''}" role="img" aria-label="face-down card"></div>`])], tone(dres));
+  $('player').innerHTML = cur.hands.map((x, j) => row(x.cards.map((c, i) => x.doubled && i === x.cards.length - 1 ? put(c).replace('class="card', 'class="card side') : put(c)), over ? tone(x.res) : multi && j !== cur.i ? ' waiting' : '')).join('');
   // The stylesheet sizes every card from the longest row on the table.
   document.querySelector('section').style.setProperty('--n', Math.max(2, dealer.length, ...cur.hands.map(x => x.cards.length)));
+  // A card that was already on the table glides to its new place, so a split shows the two cards moving apart.
+  drawn = [...dealer, ...(cur.dealer ? [] : [null]), ...cur.hands.flatMap(x => x.cards)];
+  if (!calm.matches) document.querySelectorAll('section .card').forEach((el, i) => {
+    const a = was.get(drawn[i]), b = el.getBoundingClientRect();
+    if (drawn[i] && a && Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 2)
+      el.animate({ translate: [`${a.left + a.width / 2 - b.left - b.width / 2}px ${a.top + a.height / 2 - b.top - b.height / 2}px`, '0 0'] }, { duration: 200, easing: 'ease-out' });
+  });
   $('plabel').innerHTML = over ? `You have <b>${cur.hands.map(x => label(x, true)).join(' and ')}</b>`
     : `You have <b>${label(hand())}</b>` + (multi ? ` · hand ${cur.i + 1} of ${cur.hands.length}` : '');
 
@@ -808,6 +844,7 @@ function finish() {
     // A surrender gives up half a point and the hand is not played out.
     const pts = x.gaveUp ? -.5 : (t > 21 ? -1 : dt > 21 || t > dt ? 1 : t < dt ? -1 : 0) * (x.doubled ? 2 : 1);
     st.score += pts;
+    x.res = Math.sign(pts); // for the glow on the winning cards
     st.pts[pts > 0 ? 0 : 1] += Math.abs(pts); // a win adds to your side, a loss or surrender to the dealer's
     return (cur.hands.length > 1 ? `Hand ${j + 1}: ` : '') + (
       x.gaveUp ? `You surrender and keep half your bet.`

@@ -187,7 +187,9 @@
   body:not([data-btn="bottom"]) [data-a=P] { grid-row: 2; }
   body:not([data-btn="bottom"]) [data-a=D] { grid-row: 3; }
   body:not([data-btn="bottom"]) :is([data-a=H], [data-i=y]) { grid-row: 4; }
-  body:not([data-btn="bottom"]) :is([data-a=S], [data-i=n]) { grid-row: 5; }
+  body:not([data-btn="bottom"]) :is([data-a=S], [data-i=n], #tap) { grid-row: 5; }
+  /* Where the answer buttons were, once the hand is over. Not a button: the whole table takes the tap. */
+  #tap { place-self: center; text-align: center; color: var(--muted); font-size: .85rem; line-height: 1.3; }
   body[data-peek="tap"] #chart { pointer-events: auto; } /* a tap anywhere on the open chart closes it, and can't reach an answer button underneath */
   dialog {
     /* Never taller than the screen between the status bar and the home bar; it scrolls inside if it has to. */
@@ -288,6 +290,7 @@
     <button data-a="R">Surrender</button>
     <button data-i="y">Yes</button>
     <button data-i="n">No</button>
+    <span id="tap" aria-hidden="true" hidden>Tap for next hand</span>
   </div>
   <div class="foot">
     <button id="hint">Hint</button>
@@ -815,7 +818,7 @@ function render() {
   document.querySelector('[data-a=P]').disabled = !pairOf(hand());
   document.querySelector('[data-a=R]').disabled = !canR(hand());
   for (const b of document.querySelectorAll('[data-i]')) b.hidden = cur.phase !== 'ins';
-  $('next').hidden = !over;
+  $('next').hidden = $('tap').hidden = !over;
   $('hint').disabled = !ask;
   for (const b of document.querySelectorAll('.hinted')) b.classList.remove('hinted'); // a hint lasts until the next play
   armHint();

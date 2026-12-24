@@ -29,9 +29,16 @@ function play(d, hard, ace, up) { // best of hit/stand from here on
   hm.set(k, r); return r;
 }
 function dbl(d, hard, ace, up) { const n = tot(d); let e = 0; for (let c = 0; c < 10; c++) if (d[c]) { const p = d[c] / n; d[c]--; e += p * stand(d, val(hard + c + 1, ace || c === 0), up); d[c]++; } return 2 * e; }
-function evs(d, hard, ace, up) { return { S: stand(d, val(hard, ace), up), H: hitEV(d, hard, ace, up), D: dbl(d, hard, ace, up) }; }
+// More house rules: argv 6 = lowest hard total you may double ("9" or "10", up to 11, no soft doubles; default any two cards),
+// argv 7 = "1" for no hole card: the dealer's second card comes after you play, and a dealer blackjack takes doubled and split bets too.
+const DBL = process.argv[6] || 'any', ENHC = process.argv[7] === '1';
+const okD = (hard, ace) => DBL === 'any' || (!(ace && hard + 10 <= 21) && hard <= 11 && hard >= +DBL);
+const pbj = (d, up) => ENHC ? (up === 0 ? d[9] : up === 9 ? d[0] : 0) / tot(d) : 0; // no hole card: a dealer blackjack takes every bet on the table
+const mix = (d, up, e, stake) => { const q = pbj(d, up); return (1 - q) * e - q * stake; };
+function evs(d, hard, ace, up) { return { S: mix(d, up, stand(d, val(hard, ace), up), 1), H: mix(d, up, hitEV(d, hard, ace, up), 1), D: okD(hard, ace) ? mix(d, up, dbl(d, hard, ace, up), 2) : -9 }; }
+function evsRaw(d, hard, ace, up) { return { S: stand(d, val(hard, ace), up), H: hitEV(d, hard, ace, up), D: okD(hard, ace) ? dbl(d, hard, ace, up) : -9 }; }
 function splitEV(d, v, up) { const n = tot(d); let e = 0; for (let c = 0; c < 10; c++) if (d[c]) { const p = d[c] / n; d[c]--; const hard = v + 1 + c + 1, ace = v === 0 || c === 0;
-  e += p * (v === 0 ? stand(d, val(hard, ace), up) : Math.max(...Object.values(evs(d, hard, ace, up)).slice(0, DAS ? 3 : 2))); d[c]++; } return 2 * e; }
+  e += p * (v === 0 ? mix(d, up, stand(d, val(hard, ace), up), 1) : Math.max(...Object.values(evsRaw(d, hard, ace, up)).slice(0, DAS ? 3 : 2).map((x, i) => mix(d, up, x, i === 2 ? 2 : 1)))); d[c]++; } return 2 * e; }
 const full = () => [4,4,4,4,4,4,4,4,4,16].map(x => x * N);
 const out = {};
 let edge = 0, edgeSur = 0; // the whole game's average result per bet at a real table (blackjack pays 3:2), without and with surrender
@@ -39,11 +46,11 @@ for (let up = 0; up < 10; up++) for (let a = 0; a < 10; a++) for (let b = a; b <
   const d = full(); if (d[a] < 1) continue; d[a]--; if (d[b] < 1) continue; const w0 = (d[a] + 1) * d[b] * (a === b ? .5 : 1); d[b]--; d[up]--;
   const T = 52 * N, f = full(), fu = full(); fu[up]--;
   const pr = f[up] / T * (a === b ? fu[a] * (fu[a] - 1) : 2 * fu[a] * fu[b]) / ((T - 1) * (T - 2)); // chance of this deal
-  const bj = (up === 0 ? d[9] : up === 9 ? d[0] : 0) / tot(d); // chance the dealer has blackjack
-  if (a === 0 && b === 9) { edge += pr * (1 - bj) * 1.5; edgeSur += pr * (1 - bj) * 1.5; continue; } // blackjack
+  const bj0 = (up === 0 ? d[9] : up === 9 ? d[0] : 0) / tot(d), bj = ENHC ? 0 : bj0; // chance the dealer has blackjack
+  if (a === 0 && b === 9) { edge += pr * (1 - bj0) * 1.5; edgeSur += pr * (1 - bj0) * 1.5; continue; } // blackjack
   const hard = a + b + 2, ace = a === 0, e = evs(d, hard, ace, up);
   const name = a === b ? 'P' + (a === 0 ? 11 : a + 1) : ace ? 'S' + (hard + 10) : 'H' + hard;
-  if (a === b) e.P = splitEV(d, a, up);
+  if (a === b) e.P = splitEV(d, a, up); // already counts the bets a dealer blackjack takes
   { const m = Math.max(...Object.values(e)); edge += pr * (-bj + (1 - bj) * m); edgeSur += pr * (-bj + (1 - bj) * Math.max(m, -.5)); }
   const o = out[name + ' ' + (up === 0 ? 11 : up + 1)] ||= { S: 0, H: 0, D: 0, P: 0, w: 0, comps: [] };
   o.w += w0;

@@ -267,10 +267,9 @@
       <option value="bottom">Along the bottom</option>
       <option value="left">Down the left side</option>
       <option value="right">Down the right side</option>
-      <option value="auto">Auto: the upper side when you lie down</option>
+      <option value="auto">Auto</option>
     </select>
     <small>Or swipe left or right across the table to move them.</small>
-    <small id="tilt" aria-live="polite"></small>
   </label>
   <label>Chart button
     <select data-set="peek">
@@ -750,8 +749,6 @@ function onTilt(e) {
   const l = lean(e.beta, e.gamma), tipped = Math.abs(l) >= .5; // .5 = tipped 30 degrees to one side; less keeps the last side
   if (tipped) side = l < 0 ? 'right' : 'left';
   document.body.dataset.btn = side; // swaps at once: you roll over, the buttons follow
-  // Settings shows what the sensor reports, so a phone that sends nothing can be told from one held too upright.
-  $('tilt').textContent = `Sensor: ${tipped ? `${l < 0 ? 'left' : 'right'} edge down, buttons on the ${side}` : `not on its side, buttons stay on the ${side}`}.`;
 }
 addEventListener('deviceorientation', onTilt);
 // iOS hands out orientation only after a system prompt, and the prompt needs a tap. It is asked for only once you
@@ -761,9 +758,8 @@ function askMotion() {
   if (st.set.btn !== 'auto' || !st.set.motion || sensing) return;
   const ask = window.DeviceOrientationEvent?.requestPermission;
   if (!ask) return void (sensing = true); // other phones need no permission
-  ask.call(DeviceOrientationEvent).then(answer => {
+  ask.call(DeviceOrientationEvent).then(() => {
     sensing = true;
-    $('tilt').textContent = answer === 'granted' ? 'Motion allowed, waiting for the sensor.' : 'Motion access was refused, so the buttons stay on the right.';
     // Some iOS versions only deliver to a listener added after the grant.
     removeEventListener('deviceorientation', onTilt);
     addEventListener('deviceorientation', onTilt);
@@ -785,8 +781,6 @@ table.addEventListener('touchend', e => {
 }, { passive: true });
 function applySettings() {
   document.body.dataset.btn = btnSide();
-  $('tilt').hidden = st.set.btn !== 'auto';
-  if (!$('tilt').textContent) $('tilt').textContent = 'No sensor data yet.';
   document.body.dataset.peek = st.set.peek;
   for (const el of document.querySelectorAll('[data-set]')) el.value = st.set[el.dataset.set];
 }

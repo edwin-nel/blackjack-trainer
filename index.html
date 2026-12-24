@@ -189,7 +189,8 @@
   #chart {
     position: fixed; inset: 0 0 auto; height: var(--app-h); z-index: 1; pointer-events: none; background: var(--felt-dark);
     container-type: size; display: grid; place-items: center;
-    padding: max(.75rem, env(safe-area-inset-top)) .5rem max(.75rem, env(safe-area-inset-bottom));
+    /* The same padding top and bottom (the larger safe area), so the chart sits in the true middle of the screen. */
+    padding: max(.75rem, env(safe-area-inset-top), env(safe-area-inset-bottom)) .5rem;
   }
   /* Every row is the same height, --rh, chosen so the chart's --rows rows fill the screen: one table on the early
      levels gets tall rows, all three on the last level still fit without scrolling. */
@@ -200,9 +201,12 @@
   }
   #chart th, #chart td { height: var(--rh); padding: 0; }
   #chart th { font-weight: 600; color: var(--muted); }
-  #chart col.first { width: 16%; } /* room for "Dealer" and "10,10"; a percentage, since Safari ignores em widths on <col> */
-  #chart col + col { width: 8.4%; }
-  #chart th.sec { text-align: left; color: var(--ink); vertical-align: bottom; padding-bottom: .25em; }
+  #chart col.first { width: 13%; } /* room for "10,10"; a percentage, since Safari ignores em widths on <col> */
+  #chart col + col { width: 8.7%; }
+  /* Section title on the left, "Dealer" on the right above the dealer's cards it names. */
+  #chart th.sec { color: var(--ink); vertical-align: bottom; padding-bottom: .25em; }
+  #chart th.sec div { display: flex; justify-content: space-between; }
+  #chart th.sec span { color: var(--muted); }
   #chart td { border: 1px solid var(--felt-dark); font-weight: 700; color: var(--black); }
   #chart td.H { background: #fca5a5; }
   #chart td.S { background: #fde047; }
@@ -753,11 +757,11 @@ function chartHtml() {
   const used = new Set();
   let anyWeak = false;
   // Each section is: its title, then the dealer's cards, then the hands.
-  const dealerRow = `<tr><th>Dealer</th>${ups.map(u => `<th scope="col">${u === 11 ? 'A' : u}</th>`).join('')}</tr>`;
+  const dealerRow = `<tr><th></th>${ups.map(u => `<th scope="col">${u === 11 ? 'A' : u}</th>`).join('')}</tr>`;
   let html = '', count = 0;
   const section = (title, rows) => {
     count += rows.length + 2;
-    html += `<tr><th class="sec" colspan="11">${title}</th></tr>${dealerRow}`;
+    html += `<tr><th class="sec" colspan="11"><div>${title}<span>Dealer</span></div></th></tr>${dealerRow}`;
     for (const [label, key, t, soft, pair] of rows) html += `<tr><th scope="row">${label}</th>${ups.map(u => {
       const a = best(t, u, dbl, soft, pair, ...rules(), sur);
       used.add(a);

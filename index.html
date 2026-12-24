@@ -124,6 +124,15 @@
     box-shadow: 0 calc(var(--cw) * .04) calc(var(--cw) * .1) rgb(0 0 0 / .35);
   }
   .card.back { background: repeating-linear-gradient(45deg, #7f1d1d 0 calc(var(--cw) * .07), #991b1b 0 calc(var(--cw) * .14)); border: calc(var(--cw) * .045) solid var(--card); }
+  /* A new card slides in from above; the dealer's hidden card turns over when the hand ends. Both are short and never block a tap. */
+  .card.in { animation: slide .18s ease-out backwards; animation-delay: var(--wait, 0s); }
+  @keyframes slide { from { transform: translateY(-45%); opacity: 0; } }
+  .card.flip { animation: flip .3s ease-in-out; }
+  .card.flip::after { content: ""; position: absolute; inset: 0; border-radius: inherit; animation: unhide .3s step-end forwards;
+    background: repeating-linear-gradient(45deg, #7f1d1d 0 calc(var(--cw) * .07), #991b1b 0 calc(var(--cw) * .14)); border: calc(var(--cw) * .045) solid var(--card); }
+  @keyframes flip { 50% { transform: perspective(40rem) rotateY(90deg); } }
+  @keyframes unhide { 50%, to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .card.in, .card.flip, .card.flip::after { animation: none; } .card.flip::after { display: none; } }
   .card.wide { font-size: calc(var(--cw) * .56); letter-spacing: -.06em; } /* "10" is two characters */
   /* Small suit in two opposite corners, like a real card. */
   .card i { position: absolute; top: calc(var(--cw) * .03); left: calc(var(--cw) * .05); font-style: normal; font-size: calc(var(--cw) * .35); line-height: 1; letter-spacing: 0; }
@@ -145,6 +154,7 @@
   s.chip { color: var(--bad); border: 1px solid var(--bad); text-decoration-thickness: 2px; font-weight: 600; }
   .result { color: var(--muted); font-size: .85rem; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  main #next { min-width: 0; min-height: 0; width: 1px; height: 1px; padding: 0; border: 0; } /* stays off screen whatever buttons look like */
   .actions { grid-area: ctl; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
   /* Setting "buttons down the side": the answer buttons become a narrow column beside the cards.
      The feedback and the chart button keep the full width underneath. */
@@ -255,6 +265,8 @@
   </section>
 
   <p id="feedback" aria-live="polite"></p>
+  <!-- Sighted players tap the table for the next hand; this button, off screen, gives VoiceOver and switch users the same thing. -->
+  <button id="next" class="sr" hidden>New hand</button>
 
   <div class="actions">
     <button data-a="H">Hit</button>
@@ -675,6 +687,7 @@ function deal() {
   render();
 }
 
+const shown = new WeakSet(); // cards already on the table, so only a new one is animated
 function render() {
   const h = st.hist[mode()] ||= [], right = h.filter(Boolean).length;
   for (const b of document.querySelectorAll('[data-hand]')) b.setAttribute('aria-pressed', has(b.dataset.hand));
@@ -689,8 +702,12 @@ function render() {
   const dealer = cur.dealer || [cur.upCard];
   $('dlabel').innerHTML = over ? `Dealer has <b>${value(dealer).total}</b>` : 'Dealer shows';
   const row = (cards, cls = '') => `<div class="hand${cls}">${cards.join('')}</div>`;
-  $('dealer').innerHTML = row([...dealer.map(c => c.html), ...(cur.dealer ? [] : ['<div class="card back" role="img" aria-label="face-down card"></div>'])]);
-  $('player').innerHTML = cur.hands.map((x, j) => row(x.cards.map(c => c.html), multi && !over && j !== cur.i ? ' waiting' : '')).join('');
+  // A card seen for the first time slides in. The hidden card flips instead, and the dealer's draws follow it one by one.
+  const put = (c, i, flip) => { const fresh = !shown.has(c); shown.add(c);
+    return !fresh ? c.html : c.html.replace('class="card', `${cur.dealer && !flip ? `style="--wait:${.12 * i}s" ` : ''}class="card ${flip ? 'flip' : 'in'}`); };
+  const fresh = !shown.has(cur.upCard);
+  $('dealer').innerHTML = row([...dealer.map((c, i) => put(c, i, c === cur.hole)), ...(cur.dealer ? [] : [`<div class="card back${fresh ? ' in' : ''}" role="img" aria-label="face-down card"></div>`])]);
+  $('player').innerHTML = cur.hands.map((x, j) => row(x.cards.map(c => put(c)), multi && !over && j !== cur.i ? ' waiting' : '')).join('');
   // The stylesheet sizes every card from the longest row on the table.
   document.querySelector('section').style.setProperty('--n', Math.max(2, dealer.length, ...cur.hands.map(x => x.cards.length)));
   $('plabel').innerHTML = over ? `You have <b>${cur.hands.map(x => label(x, true)).join(' and ')}</b>`
@@ -701,6 +718,7 @@ function render() {
   document.querySelector('[data-a=D]').disabled = !canD(hand());
   document.querySelector('[data-a=P]').disabled = !pairOf(hand());
   document.querySelector('[data-a=R]').disabled = !canR(hand());
+  $('next').hidden = !over;
   $('hint').disabled = !ask;
   for (const b of document.querySelectorAll('.hinted')) b.classList.remove('hinted'); // a hint lasts until the next play
   armHint();
@@ -912,6 +930,7 @@ for (const b of document.querySelectorAll('[data-hand]')) b.onclick = () => {
 };
 // Once the hand is over, a tap anywhere on the table deals the next one; the other buttons keep their own jobs.
 document.querySelector('main').addEventListener('click', e => e.target.closest('button') || next());
+$('next').onclick = next;
 // A sideways swipe across the table moves the side buttons to that side, and Settings remembers it.
 let swipe;
 const table = document.querySelector('main');

@@ -269,6 +269,7 @@
       <option value="right">Down the right side</option>
       <option value="auto">Auto: the upper side when you lie down</option>
     </select>
+    <small>Or swipe left or right across the table to move them.</small>
     <small id="tilt" aria-live="polite"></small>
   </label>
   <label>Chart button
@@ -769,6 +770,19 @@ function askMotion() {
   }, () => {}); // a refusal settles it; an error (no tap yet) is retried
 }
 addEventListener('click', askMotion);
+// A sideways swipe across the table moves the side buttons to that side: no sensor, so no permission prompt.
+// In Auto it sets the side until the phone is next tipped over; otherwise it changes the setting itself.
+let swipe;
+const table = document.querySelector('main');
+table.addEventListener('touchstart', e => { const t = e.touches[0]; swipe = [t.clientX, t.clientY, Date.now()]; }, { passive: true });
+table.addEventListener('touchend', e => {
+  const t = e.changedTouches[0], dx = t.clientX - swipe[0], dy = t.clientY - swipe[1];
+  // A swipe is quick, at least 60px long and clearly more sideways than up or down. The bottom layout has no side to move to.
+  if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - swipe[2] > 600 || st.set.btn === 'bottom') return;
+  const to = dx > 0 ? 'right' : 'left';
+  if (st.set.btn === 'auto') side = to; else { st.set.btn = to; save(); }
+  applySettings();
+}, { passive: true });
 function applySettings() {
   document.body.dataset.btn = btnSide();
   $('tilt').hidden = st.set.btn !== 'auto';

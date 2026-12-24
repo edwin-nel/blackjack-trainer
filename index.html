@@ -196,8 +196,14 @@
   #buy b { font-size: 1.05rem; }
   #restore, #later, #more { background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   #reset, #help, #relock { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  /* Bottom row: Hint, then the wider Strategy (chart) button. */
+  .foot { grid-area: peek; display: grid; grid-template-columns: 1fr 2.5fr; gap: .5rem; }
+  #hint, #peek { min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  /* The play a hint points at: a yellow ring that pulses twice, on the button itself so the thumb learns where it is. */
+  .actions button.hinted { outline: 4px solid #fde047; outline-offset: 2px; animation: pulse .6s 2; }
+  @keyframes pulse { 50% { outline-offset: 6px; } }
+  @media (prefers-reduced-motion: reduce) { .actions button.hinted { animation: none; } }
   #peek {
-    grid-area: peek; width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted);
     -webkit-tap-highlight-color: transparent; /* iOS draws a dark box over a held button otherwise */
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; /* a long press must not select, pop a menu or scroll */
   }
@@ -254,7 +260,10 @@
     <button data-a="R">Surrender</button>
     <button id="next" hidden>New hand</button>
   </div>
-  <button id="peek" aria-expanded="false" aria-controls="chart">Strategy</button>
+  <div class="foot">
+    <button id="hint">Hint</button>
+    <button id="peek" aria-expanded="false" aria-controls="chart">Strategy</button>
+  </div>
 </main>
 <div id="chart" hidden></div>
 <dialog id="settings" aria-labelledby="set-title">
@@ -672,6 +681,8 @@ function render() {
   document.querySelector('[data-a=P]').disabled = !pairOf(hand());
   document.querySelector('[data-a=R]').disabled = !canR(hand());
   $('next').hidden = ask;
+  $('hint').disabled = !ask;
+  for (const b of document.querySelectorAll('.hinted')) b.classList.remove('hinted'); // a hint lasts until the next play
   const n = weakSpots().length;
   $('reset').textContent = `Reset score (You ${st.pts[0]} · Dealer ${st.pts[1]})`; // shows what pressing it clears
   $('peek').textContent = 'Strategy' + (n ? ` · ${n} weak spot${n === 1 ? '' : 's'}` : '');
@@ -815,6 +826,16 @@ function chartHtml() {
   return `<table style="--rows:${count + notes.length}"><colgroup><col style="width:${first}%"><col span="10" style="width:${(100 - 1.5 * first) / 10}%"><col style="width:${first / 2}%"></colgroup>${html}`
     + `<caption>${notes.join('<br>')}</caption></table>`;
 }
+
+// Hint: rings the right play's button and says why, without playing it. Like the chart, it is free to use.
+$('hint').onclick = () => {
+  if (cur.phase !== 'ask') return;
+  const h = hand(), { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), ...rules(), canR(h)], want = best(...args);
+  document.querySelector(`[data-a=${want}]`).classList.add('hinted');
+  const f = $('feedback');
+  f.className = 'note';
+  f.innerHTML = `<span class="verdict"><span class="sr">Hint:</span><b class="chip ${want}">${NAMES[want]}</b></span><span>${why(...args)}</span>`;
+};
 
 function peek(on) {
   const c = $('chart');

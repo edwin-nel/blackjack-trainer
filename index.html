@@ -27,10 +27,16 @@
 <title>Blackjack Trainer</title>
 <style>
   :root {
-    --felt: #14532d; --felt-dark: #0c3a1f; --ink: #f4f1e8; --muted: #b7c9bc;
+    --felt: #1c6b3c; --felt-dark: #0c3a1f; --ink: #f4f1e8; --muted: #b7c9bc;
     --card: #fffdf7; --black: #1b1b1b; --red: #c0262d;
     --ok: #bbf7d0; --bad: #fecaca; --btn: #f4f1e8; --btn-ink: #0c3a1f;
+    --print: #e7c873; /* the gold lettering printed on the felt */
+    /* A fine grain laid over the colour, so it reads as cloth and not as flat paint. */
+    --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
+  /* Felt colours (Settings). Each sets the cloth, the text tints that sit on it, and the lettering. */
+  [data-felt=blue] { --felt: #1d4f8a; --felt-dark: #0a2347; --muted: #b9c6d8; --btn-ink: #0a2347; --print: #f1e6c0; }
+  [data-felt=burgundy] { --felt: #7a1f2b; --felt-dark: #3a0b12; --muted: #dcc3c6; --btn-ink: #3a0b12; }
   * { box-sizing: border-box; }
   /* --app-h is the app's height, which the script corrects on some iOS home-screen apps (see fitScreen).
      --sat lets that script read the top safe-area inset. */
@@ -39,7 +45,8 @@
   body {
     margin: 0; min-height: var(--app-h); display: grid; justify-items: center;
     /* Lit from the middle like a table under a lamp, and dark along the top edge so it meets the status bar's colour. */
-    background: linear-gradient(var(--felt-dark), transparent 4.5rem), radial-gradient(circle at 50% 40%, var(--felt), var(--felt-dark));
+    background: var(--weave), linear-gradient(var(--felt-dark), transparent 4.5rem), radial-gradient(ellipse at 50% 42%, var(--felt), var(--felt-dark) 85%);
+    background-blend-mode: soft-light, normal, normal;
     color: var(--ink); font: 1rem/1.4 system-ui, sans-serif;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; /* it's an app: no text selection or long-press menu */
   }
@@ -98,8 +105,19 @@
      --n is the most cards in any row (set by the script) and --m how many hands the player holds: 2 after a split. */
   section {
     grid-area: table; container-type: size; min-height: 11rem; --n: 2; --m: 1; --fit: 2.06; --gap: .6rem;
-    display: grid; align-content: space-evenly; justify-items: center; gap: 1rem;
+    display: grid; align-content: space-evenly; justify-items: center; gap: 1rem; position: relative;
   }
+  /* Printed on the felt like a real table: the arc between the dealer and you, and the house rule along the bottom.
+     The arc takes no height of its own, so the cards keep their size; it lies under them where they meet. */
+  #arc { height: 0; width: min(100%, 24rem); pointer-events: none; }
+  #arc svg { display: block; width: 100%; transform: translateY(-50%); overflow: visible; fill: var(--print); opacity: .8; }
+  #arc path { fill: none; stroke: var(--print); stroke-width: 1.5; }
+  #arc text { font: 700 13px Georgia, serif; letter-spacing: 2px; }
+  #house { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; pointer-events: none; color: var(--print); opacity: .7;
+    font: 600 .6rem Georgia, serif; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+  .row { position: relative; } /* cards and labels lie on top of the printing */
+  @container (max-height: 27rem) { #arc, #house { display: none; } } /* no room for decoration on a short table */
+  section:has(.hand + .hand) :is(#arc, #house) { display: none; } /* nor once a split has put two hands on it */
   section:has(.hand + .hand) { --m: 2; }
   /* Two cards sit side by side. From its third card on, a hand is fanned like on a real table, each card covering
      15% of the one before, so a hit doesn't shrink everything; 15% still leaves every rank in full view.
@@ -274,7 +292,9 @@
   </header>
 
   <section aria-label="Table">
+    <div id="house" aria-hidden="true"></div>
     <div class="row"><span class="label" id="dlabel">Dealer shows</span><div id="dealer" class="cards"></div></div>
+    <div id="arc" aria-hidden="true"><svg viewBox="0 0 400 56"><path id="arc-line" style="stroke:none" d="M10,6 Q200,50 390,6"/><path d="M4,-10 Q200,36 396,-10"/><path d="M14,22 Q200,64 386,22"/><text><textPath href="#arc-line" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text></svg></div>
     <div class="row"><span class="label" id="plabel"></span><div id="player" class="cards"></div></div>
   </section>
 
@@ -350,6 +370,13 @@
     <select data-set="hole">
       <option value="yes">Yes</option>
       <option value="no">No (European)</option>
+    </select>
+  </label>
+  <label>Felt
+    <select data-set="felt">
+      <option value="green">Green</option>
+      <option value="blue">Blue</option>
+      <option value="burgundy">Burgundy</option>
     </select>
   </label>
   <label>Answer buttons
@@ -630,7 +657,7 @@ const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 // of its hand type; rounds = finished rounds per hand type (h, s, p).
 let st = { hist: {}, miss: {}, score: 0, days: {}, kinds: {}, done: {}, rounds: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
-st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', hole: 'yes', peek: 'tap', hint: 'never', ...st.set }; // settings, with defaults for anything not saved yet
+st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', hole: 'yes', felt: 'green', peek: 'tap', hint: 'never', ...st.set }; // settings, with defaults for anything not saved yet
 // What you practise: hands = any of h (hard), s (soft), p (pairs); dbl = whether Double is a play. These replaced four
 // fixed levels, so an older install is carried over, and its weak spots and rounds (kept per level) start again.
 if (!st.set.hands) {
@@ -1082,6 +1109,9 @@ function applySettings() {
   document.body.dataset.peek = st.set.peek;
   for (const el of document.querySelectorAll('[data-set]')) el.value = st.set[el.dataset.set];
   document.querySelector('[data-set=sur]').disabled = nh(); // not offered without a hole card
+  document.documentElement.dataset.felt = st.set.felt;
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--felt-dark').trim();
+  $('house').textContent = `Dealer ${st.set.soft17 === 'h' ? 'hits soft 17' : 'must stand on all 17s'} · Insurance pays 2 to 1`; // the printed rule follows Settings
 }
 for (const el of document.querySelectorAll('[data-set]')) el.onchange = () => {
   st.set[el.dataset.set] = el.value;

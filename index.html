@@ -265,6 +265,13 @@
   #buy b { font-size: 1.05rem; }
   #restore, #later, #more { background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   #reset, #how, #help, #relock { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  /* Tablets: Settings is wider with three columns, so the whole panel fits the screen without scrolling. */
+  @media (min-width: 700px) and (min-height: 600px) {
+    #settings { width: min(29rem, 100vw - 2rem); }
+    #settings .two { grid-template-columns: repeat(3, 1fr); }
+    #settings #how { grid-column: auto; }
+    body:not(.pro) #settings #help { grid-column: span 2; }
+  }
   /* Bottom row: Hint, then the wider Strategy (chart) button. */
   .foot { grid-area: peek; display: grid; grid-template-columns: 1fr 2.5fr; gap: .5rem; }
   /* Hint sits on the same side as the answer buttons, under the thumb. */

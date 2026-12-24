@@ -709,7 +709,8 @@ function answer(a) {
     || (a === 'P' && !pairOf(h)) || (a === 'D' && !canD(h)) || (a === 'R' && !canR(h))) return;
   const { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), ...rules(), canR(h)];
   cur.last = spot(h); // remembered before the answer is played, so the chart can still mark it after the hand ends
-  const want = best(...args), ok = a === want;
+  // A play made after the hint was shown is counted as a miss, even if it is the right one: the hint did the work.
+  const want = best(...args), right = a === want, ok = right && !cur.hinted;
   const hist = st.hist[mode()] ||= [];
   hist.push(ok);
   st.done[cur.k] = 1; // this opening hand has now been met in this round
@@ -725,11 +726,12 @@ function answer(a) {
   }
   save();
   const f = $('feedback');
-  f.className = ok ? 'ok' : 'bad';
-  f.innerHTML = `<span class="verdict">${ok
+  f.className = ok ? 'ok' : right ? 'note' : 'bad';
+  f.innerHTML = `<span class="verdict">${right
     ? `<i aria-hidden="true">✓</i><span class="sr">Correct:</span><b class="chip ${a}">${NAMES[a]}</b>`
     : `<i aria-hidden="true">✗</i><span class="sr">Wrong: you chose</span><s class="chip">${NAMES[a]}</s><span aria-hidden="true">→</span><span class="sr">the right play was</span><b class="chip ${want}">${NAMES[want]}</b>`
-  }</span><span>${why(...args)}</span>`;
+  }</span><span>${why(...args)}</span>${right && !ok ? '<span class="result">Hint used, so this one counts as a miss.</span>' : ''}`;
+  cur.hinted = false;
   play(a); // your choice is played at once, right or wrong; the feedback stays on screen beside the new card
 }
 
@@ -841,10 +843,11 @@ function chartHtml() {
     + `<caption>${notes.join('<br>')}</caption></table>`;
 }
 
-// Hint: rings the right play's button and says why, without playing it. Like the chart, it is free to use.
+// Hint: rings the right play's button and says why, without playing it. The play that follows counts as a miss.
 function hint() {
   if (cur.phase !== 'ask') return;
   const h = hand(), { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), ...rules(), canR(h)], want = best(...args);
+  cur.hinted = true; // the play that follows won't count as right
   document.querySelector(`[data-a=${want}]`).classList.add('hinted');
   const f = $('feedback');
   f.className = 'note';

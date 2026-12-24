@@ -460,7 +460,7 @@ const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 // days: { 'YYYY-MM-DD': [answers, right] } for the last 60 days. kinds: the same pair for hard (h), soft (s) and pair (p) hands, all time. levels: the same pair for each level, all time.
 let st = { level: 1, hist: {}, miss: {}, score: 0, days: {}, kinds: {}, levels: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
-st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
+st.set = { btn: 'auto', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 // cur = the hand in play: { up, upCard, hole, dealer, hands: [{ cards, split, doubled, done }], i, phase, k, at }

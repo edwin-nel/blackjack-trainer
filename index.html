@@ -899,6 +899,8 @@ for (const b of document.querySelectorAll('[data-hand]')) b.onclick = () => {
   st.set.hands = next; save(); deal();
 };
 $('next').onclick = next;
+// Once the hand is over, a tap anywhere on the table deals the next one; the other buttons keep their own jobs.
+document.querySelector('main').addEventListener('click', e => e.target.closest('button') || next());
 // A sideways swipe across the table moves the side buttons to that side, and Settings remembers it.
 let swipe;
 const table = document.querySelector('main');

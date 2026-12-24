@@ -264,7 +264,8 @@
   #buy { display: grid; gap: .1rem; padding: .6rem; font-weight: 400; font-size: .8rem; }
   #buy b { font-size: 1.05rem; }
   #restore, #later, #more { background: transparent; color: var(--ink); border: 1px solid var(--muted); }
-  #reset, #how, #help, #relock { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  #wipe { margin-top: 1rem; }
+  #reset, #how, #help, #relock, #wipe { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   /* Tablets: Settings is wider with three columns, so the whole panel fits the screen without scrolling. */
   @media (min-width: 700px) and (min-height: 600px) {
     #settings { width: min(29rem, 100vw - 2rem); }
@@ -502,6 +503,7 @@
 <dialog id="stats" aria-labelledby="stats-title">
   <h2 id="stats-title" tabindex="-1" autofocus>Progress</h2>
   <div id="stats-body"></div>
+  <button id="wipe" type="button">Reset all progress</button>
 </dialog>
 
 <script>
@@ -1244,6 +1246,12 @@ for (const id of ['buy', 'restore']) $(id).onclick = () => { unlock(); save(); a
 $('later').onclick = () => $('pay').close();
 $('relock').onclick = () => { lock(); save(); applySettings(); deal(); };
 for (const l of document.querySelectorAll('label[data-pro]')) l.addEventListener('click', e => { if (!st.pro) { e.preventDefault(); pay(); } });
+// Reset all progress: answers, weak spots, rounds, history and score. Settings and the unlock are kept. Asked first, as it can't be undone.
+$('wipe').onclick = () => {
+  if (!confirm('Reset all progress?\n\nThis clears your answers, weak spots, rounds, history and score. Your settings are kept. It cannot be undone.')) return;
+  Object.assign(st, { hist: {}, miss: {}, score: 0, pts: [0, 0], days: {}, kinds: {}, done: {}, rounds: {}, costs: [], ins: 0 });
+  save(); deal(); showStats();
+};
 $('how').onclick = () => { $('settings').close(); $('guide').showModal(); };
 $('help').onclick = () => { $('settings').close(); $('intro').showModal(); }; // the same screen, on request
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // fails on file://, which is fine

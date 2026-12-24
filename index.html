@@ -84,7 +84,7 @@
   #intro button { width: 100%; margin-bottom: .5rem; padding: .6rem .9rem; display: grid; gap: .1rem; text-align: left; font-weight: 400; font-size: .9rem; }
   #intro b { font-size: 1.05rem; }
   .kind i { display: block; height: .5rem; border-radius: 0 4px 4px 0; background: var(--muted); }
-  #progress b { color: var(--ink); font-size: 1.05rem; }
+  #progress b { color: var(--ink); }
   #gear { min-height: 0; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; display: grid; place-items: center; background: transparent; color: var(--ink); }
   /* The table measures itself (container-type: size), so its cards can be sized from the room it really has.
      --n is the most cards in any row (set by the script) and --m how many hands the player holds: 2 after a split. */
@@ -124,11 +124,23 @@
   .card i { position: absolute; top: calc(var(--cw) * .03); left: calc(var(--cw) * .05); font-style: normal; font-size: calc(var(--cw) * .35); line-height: 1; letter-spacing: 0; }
   .card i:last-child { top: auto; left: auto; bottom: calc(var(--cw) * .03); right: calc(var(--cw) * .05); transform: rotate(180deg); }
   .card.red { color: var(--red); }
-  /* Four lines are kept free for the feedback, so the cards don't change size when it appears. */
-  #feedback { grid-area: fb; margin: 0; min-height: 5.6em; text-align: center; text-wrap: balance; }
+  /* Room is kept free for the feedback, so the cards don't change size when it appears.
+     The strategy verdict leads: a tick or cross and the play as a chip in its chart colour. A fault shows your play
+     struck out beside the right one, in a red-edged panel. The reason follows; how the hand ended is small, underneath. */
+  #feedback { grid-area: fb; margin: 0; min-height: 7.4em; padding: .5rem .6rem; border: 2px solid transparent; border-radius: .75rem; text-align: center; text-wrap: balance; display: grid; align-content: start; gap: .3rem; }
   #feedback.note { color: var(--muted); }
-  #feedback.ok strong { color: var(--ok); }
-  #feedback.bad strong { color: var(--bad); }
+  #feedback.bad { border-color: var(--bad); background: rgb(127 29 29 / .35); animation: nudge .3s; }
+  @keyframes nudge { 25% { translate: -.4rem; } 75% { translate: .4rem; } }
+  @media (prefers-reduced-motion: reduce) { #feedback.bad { animation: none; } }
+  .verdict { display: flex; justify-content: center; align-items: center; gap: .5rem; font-size: 1.15rem; font-weight: 700; }
+  .verdict i { font-style: normal; font-size: 1.4rem; line-height: 1; }
+  #feedback.ok .verdict i { color: var(--ok); }
+  #feedback.bad .verdict i { color: var(--bad); }
+  .chip { padding: .15rem .7rem; border-radius: 2rem; color: var(--black); }
+  s.chip { color: var(--bad); border: 1px solid var(--bad); text-decoration-thickness: 2px; font-weight: 600; }
+  .result { color: var(--muted); font-size: .85rem; }
+  .result b { color: var(--ink); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .actions { grid-area: ctl; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
   /* Setting "buttons down the side": the answer buttons become a narrow column beside the cards.
      The feedback and the chart button keep the full width underneath. */
@@ -207,11 +219,11 @@
   #chart th.sec div { display: flex; justify-content: space-between; }
   #chart th.sec span { color: var(--muted); }
   #chart td { border: 1px solid var(--felt-dark); font-weight: 700; color: var(--black); }
-  #chart td.H { background: #fca5a5; }
-  #chart td.S { background: #fde047; }
-  #chart td.D { background: #93c5fd; }
-  #chart td.P { background: #86efac; }
-  #chart td.R { background: #e5e7eb; }
+  .chip.H, #chart td.H { background: #fca5a5; }
+  .chip.S, #chart td.S { background: #fde047; }
+  .chip.D, #chart td.D { background: #93c5fd; }
+  .chip.P, #chart td.P { background: #86efac; }
+  .chip.R, #chart td.R { background: #e5e7eb; }
   #chart td.cur { outline: 3px solid #fff; outline-offset: -1px; box-shadow: inset 0 0 0 3px var(--black); }
   #chart td.weak { background-image: linear-gradient(225deg, var(--black) 0 .5em, transparent .5em); } /* dark corner flag */
   #chart caption { caption-side: bottom; color: var(--muted); line-height: var(--rh); }
@@ -633,7 +645,8 @@ function render() {
   for (const b of document.querySelectorAll('[data-hand]')) b.setAttribute('aria-pressed', has(b.dataset.hand));
   // The choice of hands lives in Settings, so the top line says what you are practising.
   const name = st.set.hands.length === 3 ? 'All hands' : [...document.querySelectorAll('[data-hand][aria-pressed=true]')].map(b => b.textContent).join(' + ');
-  $('progress').innerHTML = `${name} · Score <b>${signed(st.score)}</b>` + (h.length ? ` · ${right} of last ${h.length} right` : '') + ' ›';
+  // Right answers lead, since strategy is what is being trained; the score from playing the hands out comes second.
+  $('progress').innerHTML = name + (h.length ? ` · <b>${right} of ${h.length}</b> right` : '') + ` · score ${signed(st.score)} ›`;
 
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
   const dealer = cur.dealer || [cur.upCard];
@@ -681,7 +694,10 @@ function answer(a) {
   save();
   const f = $('feedback');
   f.className = ok ? 'ok' : 'bad';
-  f.innerHTML = `<strong>${ok ? '✓ Correct.' : `✗ ${NAMES[want]} was right.`}</strong> ${why(...args)}`;
+  f.innerHTML = `<span class="verdict">${ok
+    ? `<i aria-hidden="true">✓</i><span class="sr">Correct:</span><b class="chip ${a}">${NAMES[a]}</b>`
+    : `<i aria-hidden="true">✗</i><span class="sr">Wrong: you chose</span><s class="chip">${NAMES[a]}</s><span aria-hidden="true">→</span><span class="sr">the right play was</span><b class="chip ${want}">${NAMES[want]}</b>`
+  }</span><span>${why(...args)}</span>`;
   play(a); // your choice is played at once, right or wrong; the feedback stays on screen beside the new card
 }
 
@@ -721,7 +737,8 @@ function finish() {
   cur.phase = 'over';
   cur.at = Date.now();
   const dt = value(d).total;
-  $('feedback').innerHTML += '<br>' + cur.hands.map((x, j) => {
+  // How the hand ended is secondary to the strategy verdict, so it goes underneath in small print.
+  $('feedback').innerHTML += '<span class="result">' + cur.hands.map((x, j) => {
     const t = value(x.cards).total;
     // Score: one point a hand, two if doubled. A split is two hands, so it can swing twice as far.
     // A surrender gives up half a point and the hand is not played out.
@@ -734,7 +751,7 @@ function finish() {
       : t > dt ? `You win, ${t} against ${dt}.`
       : t < dt ? `You lose, ${t} against ${dt}.`
       : `Push at ${t}.`) + ` <b>${signed(pts)}</b>`;
-  }).join('<br>');
+  }).join('<br>') + '</span>';
   save();
   render();
 }

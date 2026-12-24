@@ -183,8 +183,8 @@
   main .actions [data-a=R] { font-size: .8rem; padding: 0; } /* the long word must not widen its button, in any layout */
   body:not([data-btn="bottom"]) [data-a=P] { grid-row: 2; }
   body:not([data-btn="bottom"]) [data-a=D] { grid-row: 3; }
-  body:not([data-btn="bottom"]) [data-a=H] { grid-row: 4; }
-  body:not([data-btn="bottom"]) [data-a=S] { grid-row: 5; }
+  body:not([data-btn="bottom"]) :is([data-a=H], [data-i=y]) { grid-row: 4; }
+  body:not([data-btn="bottom"]) :is([data-a=S], [data-i=n]) { grid-row: 5; }
   body[data-peek="tap"] #chart { pointer-events: auto; } /* a tap anywhere on the open chart closes it, and can't reach an answer button underneath */
   dialog {
     /* Never taller than the screen between the status bar and the home bar; it scrolls inside if it has to. */
@@ -282,6 +282,8 @@
     <button data-a="D">Double</button>
     <button data-a="P">Split</button>
     <button data-a="R">Surrender</button>
+    <button data-i="y">Yes</button>
+    <button data-i="n">No</button>
   </div>
   <div class="foot">
     <button id="hint">Hint</button>
@@ -645,7 +647,12 @@ const label = (h, plain) => {
 // Every opening hand of one type (h, s or p), with how often it normally comes up (w). Obvious totals come up less.
 function scenarios(type) {
   const opts = [];
-  const add = (t, u, soft, w, pair) => opts.push({ total: t, up: u, soft, pair, w, k: `${type}${pair || t}:${u}` });
+  // Where the two-card play is Double or Surrender, the same total on three cards is its own hand to learn (key ends ":3"),
+  // because those plays are gone by then and the answer changes.
+  const add = (t, u, soft, w, pair) => {
+    opts.push({ total: t, up: u, soft, pair, w, k: `${type}${pair || t}:${u}` });
+    if (!pair && 'DR'.includes(best(t, u, dblOn(), soft, 0, ...rules(), surOn()))) opts.push({ total: t, up: u, soft, w: 1, three: true, k: `${type}${t}:${u}:3` });
+  };
   for (let u = 2; u <= 11; u++) {
     if (type === 'h') for (let t = 5; t <= 19; t++) add(t, u, false, t <= 7 || t >= 18 ? 0.25 : 1);
     if (type === 's') for (let t = 13; t <= 20; t++) add(t, u, true, t >= 19 ? 0.25 : 1);
@@ -674,22 +681,27 @@ function deal() {
     st.rounds[type] = (st.rounds[type] || 0) + 1;
     for (const o of unseen = scenarios(type)) delete st.done[o.k];
   }
-  const { total, up, soft, pair, k } = review ? pick(pool, o => st.miss[o.k]) : pick(unseen, o => o.w);
+  const { total, up, soft, pair, three, k } = review ? pick(pool, o => st.miss[o.k]) : pick(unseen, o => o.w);
   let a = pair || 11, b = pair || total - 11; // pair, or soft hand: ace plus 2..9
   if (!soft && !pair) {
     do { a = rand(Math.max(2, total - 10), Math.min(10, total - 2)); } while (a * 2 === total);
     b = total - a;
   }
+  let vals = [a, b];
+  if (three && soft) { const x = rand(1, total - 12); vals = [11, x, total - 11 - x].map(v => v === 1 ? 11 : v); } // ace plus two cards; a 1 is another ace
+  if (three && !soft) do { a = rand(2, 10); b = rand(2, 10); vals = [a, b, total - a - b]; } while (vals[2] < 2 || vals[2] > 10);
   // Shuffle when three quarters of the shoe are gone, when Settings changed the number of decks,
   // or when the cards left can't make this hand.
-  const need = [up, a, b], left = v => shoe.filter(c => c.v === v).length;
+  const need = [up, ...vals], left = v => shoe.filter(c => c.v === v).length;
   const fresh = shoeDecks !== decks() || shoe.length < Math.max(20, 13 * shoeDecks) || need.some(v => left(v) < need.filter(x => x === v).length);
   if (fresh) shuffle();
   const notes = [lap && !review && `You have now had every one of the ${TYPES.find(t => t[0] === type)[1].toLowerCase()}. Starting a new round.`, fresh && cur && `New shoe: ${shoeDecks} deck${shoeDecks > 1 ? 's' : ''}, shuffled.`, review && 'You missed this one before.'].filter(Boolean);
-  const upCard = draw(v => v === up), cards = [draw(v => v === a), draw(v => v === b)];
+  const upCard = draw(v => v === up), cards = vals.map(x => draw(v => v === x));
   if (rand(0, 1)) cards.reverse();
   // The dealer has already checked for blackjack, so the hidden card never makes 21.
   cur = { up, upCard, hole: draw(v => v + up !== 21), dealer: null, k, hands: [{ cards }], i: 0, phase: 'ask', at: Date.now() };
+  // Against an ace the dealer sometimes offers insurance first: one time in three, or every time while you still owe right answers.
+  if (up === 11 && INS && (st.ins || Math.random() < 1 / 3)) { cur.phase = 'ins'; notes.push('The dealer shows an ace. Take insurance?'); }
   $('feedback').textContent = notes.join(' ');
   $('feedback').className = notes.length ? 'note' : '';
   render();
@@ -739,6 +751,7 @@ function render() {
   document.querySelector('[data-a=D]').disabled = !canD(hand());
   document.querySelector('[data-a=P]').disabled = !pairOf(hand());
   document.querySelector('[data-a=R]').disabled = !canR(hand());
+  for (const b of document.querySelectorAll('[data-i]')) b.hidden = cur.phase !== 'ins';
   $('next').hidden = !over;
   $('hint').disabled = !ask;
   for (const b of document.querySelectorAll('.hinted')) b.classList.remove('hinted'); // a hint lasts until the next play
@@ -747,6 +760,32 @@ function render() {
   $('reset').textContent = `Reset score (You ${st.pts[0]} · Dealer ${st.pts[1]})`; // shows what pressing it clears
   $('peek').textContent = 'Strategy' + (n ? ` · ${n} weak spot${n === 1 ? '' : 's'}` : '');
 }
+
+const INS = !location.search.includes('noins'); // shortcut: "?noins" keeps the random insurance question out of automated tests; make it a setting if players ask
+// Insurance: always the wrong bet for a basic-strategy player. Graded like any answer; a miss is asked again on every ace until three are right.
+function insure(yes) {
+  if (cur.phase !== 'ins' || Date.now() - cur.at < 300) return;
+  const ok = !yes, hist = st.hist[mode()] ||= [];
+  hist.push(ok);
+  if (hist.length > WINDOW) hist.shift();
+  for (const t of [st.days[dayKey()] ||= [0, 0], st.kinds.i ||= [0, 0]]) { t[0]++; t[1] += ok; }
+  st.ins = ok ? Math.max(0, (st.ins || 0) - 1) : 3;
+  // The side bet is half your bet and pays 2 to 1 when the hidden card is a ten; the shoe holds fewer tens than that needs.
+  const cost = ok ? 0 : .5 * (1 - 3 * 16 * decks() / (52 * decks() - 1));
+  (st.costs ||= []).push(+cost.toFixed(3));
+  if (st.costs.length > 200) st.costs.shift();
+  save();
+  const f = $('feedback');
+  f.className = ok ? 'ok' : 'bad';
+  f.innerHTML = `<span class="verdict">${ok ? '<i aria-hidden="true">✓</i><span class="sr">Correct:</span>'
+    : '<i aria-hidden="true">✗</i><span class="sr">Wrong: you chose</span><s class="chip">Insurance</s><span aria-hidden="true">→</span><span class="sr">the right play was</span>'
+    }<b class="chip R">No insurance</b></span><span>Insurance is a side bet that the hidden card is a ten. It pays 2 to 1, but fewer than one card in three is a ten, so it loses over time. Always say no, and say no to "even money" on a blackjack too.</span>${ok ? ''
+    : `<span class="result">On average this costs ${cost.toFixed(2)} of a bet.</span>`}`;
+  cur.phase = 'ask';
+  cur.at = Date.now();
+  render();
+}
+for (const b of document.querySelectorAll('[data-i]')) b.onclick = () => insure(b.dataset.i === 'y');
 
 function answer(a) {
   const h = hand();
@@ -766,10 +805,9 @@ function answer(a) {
   // Learn from every decision whose answer is the same on two cards, so the hand can be dealt again as an opener.
   // (After a hit you can't double, so "hit 11" there teaches nothing about the two-card 11.)
   const p = pairOf(h), k = `${p ? 'p' + p : (soft ? 's' : 'h') + total}:${cur.up}`;
-  if (best(total, cur.up, dblOn(), soft, p, ...rules(), surOn()) === want) {
-    const m = ok ? (st.miss[k] || 0) - 1 : 3; // a miss comes back until it has been answered right three times
-    if (m > 0) st.miss[k] = m; else delete st.miss[k];
-  }
+  const key = best(total, cur.up, dblOn(), soft, p, ...rules(), surOn()) === want ? k : k + ':3'; // ":3" = the hand once Double or Surrender is gone
+  const m = ok ? (st.miss[key] || 0) - 1 : 3; // a miss comes back until it has been answered right three times
+  if (m > 0) st.miss[key] = m; else delete st.miss[key];
   // What the mistake costs on average, in bets. Kept for the last 200 plays so Progress can add them up.
   const cost = right ? 0 : Math.max(0, ev(want, total, cur.up, soft, p) - ev(a, total, cur.up, soft, p));
   (st.costs ||= []).push(+cost.toFixed(3));
@@ -873,7 +911,7 @@ function chartHtml() {
       const text = mark(a) + (or === 'S' ? 's' : or === 'P' ? '/' : '');
       used.add(text);
       const keys = key === 'h17' ? ['h17', 'h18', 'h19'] : key === `h${lo}` ? ['h5', 'h6', 'h7', 'h8'].slice(0, lo - 4) : [key];
-      const weak = keys.some(f => st.miss[`${f}:${u}`]);
+      const weak = keys.some(f => st.miss[`${f}:${u}`] || st.miss[`${f}:${u}:3`]);
       anyWeak ||= weak;
       return `<td class="${a}${weak ? ' weak' : ''}${key === here && u === cur.up ? ' cur' : ''}">${text}</td>`;
     }).join('')}</tr>`;
@@ -1028,7 +1066,8 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'c') return peek(true); // hold C to see the chart
   if (e.target.id === 'peek') return; // Space/Enter on the chart button toggle it
-  if (cur.phase !== 'ask') { if (k === ' ' || k === 'enter') { e.preventDefault(); next(); } }
+  if (cur.phase === 'ins') { if (k === 'y' || k === 'n') insure(k === 'y'); }
+  else if (cur.phase !== 'ask') { if (k === ' ' || k === 'enter') { e.preventDefault(); next(); } }
   else if (k.length === 1 && 'hsdpr'.includes(k)) answer(k.toUpperCase());
 });
 

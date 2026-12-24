@@ -76,7 +76,7 @@
   .bars button[aria-pressed="true"]::after { background: var(--ink); }
   .ends { display: flex; justify-content: space-between; font-size: .75rem; }
   #day { margin: 0; color: var(--ink); min-height: 1.4em; }
-  .kind { display: grid; grid-template-columns: 5.5rem 1fr 6.5rem; align-items: center; gap: .5rem; color: var(--ink); }
+  .kind { display: grid; grid-template-columns: 5.5rem 1fr 7rem; align-items: center; gap: .5rem; color: var(--ink); }
   .kind span:last-child { text-align: right; color: var(--muted); }
   #stats-body .lab:last-child { margin-bottom: 0; }
   #intro p { margin: 0 0 .75rem; color: var(--muted); font-size: .9rem; }
@@ -458,7 +458,8 @@ const $ = id => document.getElementById(id);
 const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
 // days: { 'YYYY-MM-DD': [answers, right] } for the last 60 days. kinds: the same pair for hard (h), soft (s) and pair (p) hands, all time. levels: the same pair for each level, all time.
-let st = { level: 1, hist: {}, miss: {}, score: 0, days: {}, kinds: {}, levels: {} };
+// done: the opening hands (keys as in st.miss) answered in the current round of their level. rounds: finished rounds per level.
+let st = { level: 1, hist: {}, miss: {}, score: 0, days: {}, kinds: {}, levels: {}, done: {}, rounds: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
 st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
 if (st.set.btn === 'auto') st.set.btn = 'right'; // Auto (tilt sensor) was removed; swiping replaced it
@@ -517,16 +518,16 @@ const label = (h, plain) => {
 
 // Every opening hand the current level can deal, with how often it normally comes up (w). Obvious totals come up less.
 // k is the hand's key in st.miss, e.g. "2:16:10" (level 2, hard 16 against a 10), "3:s18:9", "4:p8:11".
-function scenarios() {
+function scenarios(level = st.level) {
   const opts = [];
   const add = (t, u, soft, w, pair) =>
-    opts.push({ total: t, up: u, soft, pair, w, k: `${st.level}:${pair ? 'p' : soft ? 's' : ''}${pair || t}:${u}` });
+    opts.push({ total: t, up: u, soft, pair, w, k: `${level}:${pair ? 'p' : soft ? 's' : ''}${pair || t}:${u}` });
   // The newest hand type makes up most of each level, with earlier types mixed in.
-  const hard = st.level >= 4 ? 0.3 : st.level >= 3 ? 0.4 : 1, softW = st.level >= 4 ? 0.3 : 1;
+  const hard = level >= 4 ? 0.3 : level >= 3 ? 0.4 : 1, softW = level >= 4 ? 0.3 : 1;
   for (let u = 2; u <= 11; u++) {
     for (let t = 5; t <= 19; t++) add(t, u, false, hard * (t <= 7 || t >= 18 ? 0.25 : 1));
-    if (st.level >= 3) for (let t = 13; t <= 20; t++) add(t, u, true, softW * (t >= 19 ? 0.25 : 1));
-    if (st.level >= 4) for (let v = 2; v <= 11; v++) add(v === 11 ? 12 : v * 2, u, false, v === 10 ? 0.25 : 1, v);
+    if (level >= 3) for (let t = 13; t <= 20; t++) add(t, u, true, softW * (t >= 19 ? 0.25 : 1));
+    if (level >= 4) for (let v = 2; v <= 11; v++) add(v === 11 ? 12 : v * 2, u, false, v === 10 ? 0.25 : 1, v);
   }
   return opts;
 }
@@ -541,7 +542,15 @@ function deal() {
   };
   const pool = weakSpots().filter(o => o.k !== (cur && cur.k));
   const review = pool.length > 0 && Math.random() < 0.5;
-  const { total, up, soft, pair, k } = review ? pick(pool, o => st.miss[o.k]) : pick(scenarios(), o => o.w);
+  // Otherwise it is a hand you haven't answered yet in this round, so a round takes you through every hand of the
+  // level exactly once. When none are left, the round is counted and the next one starts.
+  let unseen = scenarios().filter(o => !st.done[o.k]);
+  const lap = !unseen.length;
+  if (lap) {
+    st.rounds[st.level] = (st.rounds[st.level] || 0) + 1;
+    for (const o of unseen = scenarios()) delete st.done[o.k];
+  }
+  const { total, up, soft, pair, k } = review ? pick(pool, o => st.miss[o.k]) : pick(unseen, o => o.w);
   let a = pair || 11, b = pair || total - 11; // pair, or soft hand: ace plus 2..9
   if (!soft && !pair) {
     do { a = rand(Math.max(2, total - 10), Math.min(10, total - 2)); } while (a * 2 === total);
@@ -552,7 +561,7 @@ function deal() {
   const need = [up, a, b], left = v => shoe.filter(c => c.v === v).length;
   const fresh = shoeDecks !== decks() || shoe.length < Math.max(20, 13 * shoeDecks) || need.some(v => left(v) < need.filter(x => x === v).length);
   if (fresh) shuffle();
-  const notes = [fresh && cur && `New shoe: ${shoeDecks} deck${shoeDecks > 1 ? 's' : ''}, shuffled.`, review && 'You missed this one before.'].filter(Boolean);
+  const notes = [lap && 'You have now had every hand on this level. Starting a new round.', fresh && cur && `New shoe: ${shoeDecks} deck${shoeDecks > 1 ? 's' : ''}, shuffled.`, review && 'You missed this one before.'].filter(Boolean);
   const upCard = draw(v => v === up), cards = [draw(v => v === a), draw(v => v === b)];
   if (rand(0, 1)) cards.reverse();
   // The dealer has already checked for blackjack, so the hidden card never makes 21.
@@ -601,6 +610,7 @@ function answer(a) {
   const want = best(...args), ok = a === want;
   const hist = st.hist[st.level] ||= [];
   hist.push(ok);
+  st.done[cur.k] = 1; // this opening hand has now been met in this round
   for (const t of [st.days[dayKey()] ||= [0, 0], st.kinds[pairOf(h) ? 'p' : soft ? 's' : 'h'] ||= [0, 0], st.levels[st.level] ||= [0, 0]]) { t[0]++; t[1] += ok; }
   for (const old of Object.keys(st.days).sort().slice(0, -60)) delete st.days[old];
   if (hist.length > WINDOW) hist.shift();
@@ -771,14 +781,18 @@ function showStats(sel = dayKey()) {
   for (let i = today[0] ? 0 : 1; of(dayKey(i))[0]; i++) streak++;
   const nice = k => k === dayKey() ? 'Today' : new Date(k + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   const say = k => of(k)[0] ? `${nice(k)}: ${of(k)[1]} of ${of(k)[0]} right (${pct(of(k))})` : `${nice(k)}: no hands yet`;
-  const line = (name, t = [0, 0]) => `<div class="kind"><span>${name}</span><span><i style="width:${t[0] ? 100 * t[1] / t[0] : 0}%"></i></span><span>${pct(t)}${t[0] ? ` · ${t[0]}` : ''}</span></div>`;
+  const bar = (name, share, text) => `<div class="kind"><span>${name}</span><span><i style="width:${100 * share}%"></i></span><span>${text}</span></div>`;
+  const line = (name, t = [0, 0]) => bar(name, t[0] ? t[1] / t[0] : 0, pct(t) + (t[0] ? ` · ${t[0]}` : ''));
+  const lv = l => document.querySelector(`[data-level="${l}"]`).textContent;
   const days = Array.from({ length: 14 }, (_, i) => dayKey(13 - i));
   $('stats-body').innerHTML = `<div class="tiles"><div><b>${pct(today)}</b>today · ${today[1]} of ${today[0]}</div>`
     + `<div><b>${streak}</b>day${streak === 1 ? '' : 's'} in a row</div><div><b>${pct(all)}</b>all time · ${all[0]} answers</div></div>`
     + `<div class="lab">Right answers a day, last 14 days<div class="bars">${days.map(k =>
       `<button type="button" data-day="${k}" aria-label="${say(k)}" aria-pressed="${k === sel}" style="--h:${of(k)[0] ? 100 * of(k)[1] / of(k)[0] : 0}%"${of(k)[0] ? '' : ' disabled'}></button>`).join('')}</div>`
     + `<div class="ends"><span>${nice(days[0])}</span><span>Today</span></div><p id="day" aria-live="polite">${say(sel)}</p></div>`
-    + `<div class="lab">By level, all time${[1, 2, 3, 4].map(l => line(document.querySelector(`[data-level="${l}"]`).textContent, st.levels[l])).join('')}</div>`
+    + `<div class="lab">Every hand once: this round, by level${[1, 2, 3, 4].map(l => { const all = scenarios(l), n = all.filter(o => st.done[o.k]).length;
+      return bar(lv(l), n / all.length, `${n} of ${all.length}${st.rounds[l] ? ` · ${st.rounds[l]}×` : ''}`); }).join('')}</div>`
+    + `<div class="lab">By level, all time${[1, 2, 3, 4].map(l => line(lv(l), st.levels[l])).join('')}</div>`
     + `<div class="lab">By hand type, all time${[['h', 'Hard totals'], ['s', 'Soft hands'], ['p', 'Pairs']].map(([k, name]) => line(name, st.kinds[k])).join('')}</div>`;
   for (const b of document.querySelectorAll('[data-day]')) b.onclick = () => showStats(b.dataset.day); // tap a day to read its numbers
 }

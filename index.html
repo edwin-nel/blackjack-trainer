@@ -341,6 +341,16 @@
       <option value="asc">Low to high</option>
     </select>
   </label>
+  <label>Show hint after
+    <select data-set="hint">
+      <option value="never">Never</option>
+      <option value="5">5 seconds</option>
+      <option value="10">10 seconds</option>
+      <option value="15">15 seconds</option>
+      <option value="20">20 seconds</option>
+      <option value="30">30 seconds</option>
+    </select>
+  </label>
   <button id="reset" type="button"></button>
   <button id="help" type="button">Where to start</button>
   <button id="relock" type="button">Test: lock again</button>
@@ -529,7 +539,7 @@ const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 // of its hand type; rounds = finished rounds per hand type (h, s, p).
 let st = { hist: {}, miss: {}, score: 0, days: {}, kinds: {}, done: {}, rounds: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
-st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', peek: 'tap', ...st.set }; // settings, with defaults for anything not saved yet
+st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', peek: 'tap', hint: 'never', ...st.set }; // settings, with defaults for anything not saved yet
 // What you practise: hands = any of h (hard), s (soft), p (pairs); dbl = whether Double is a play. These replaced four
 // fixed levels, so an older install is carried over, and its weak spots and rounds (kept per level) start again.
 if (!st.set.hands) {
@@ -686,6 +696,7 @@ function render() {
   $('next').hidden = ask;
   $('hint').disabled = !ask;
   for (const b of document.querySelectorAll('.hinted')) b.classList.remove('hinted'); // a hint lasts until the next play
+  armHint();
   const n = weakSpots().length;
   $('reset').textContent = `Reset score (You ${st.pts[0]} · Dealer ${st.pts[1]})`; // shows what pressing it clears
   $('peek').textContent = 'Strategy' + (n ? ` · ${n} weak spot${n === 1 ? '' : 's'}` : '');
@@ -831,14 +842,22 @@ function chartHtml() {
 }
 
 // Hint: rings the right play's button and says why, without playing it. Like the chart, it is free to use.
-$('hint').onclick = () => {
+function hint() {
   if (cur.phase !== 'ask') return;
   const h = hand(), { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), ...rules(), canR(h)], want = best(...args);
   document.querySelector(`[data-a=${want}]`).classList.add('hinted');
   const f = $('feedback');
   f.className = 'note';
   f.innerHTML = `<span class="verdict"><span class="sr">Hint:</span><b class="chip ${want}">${NAMES[want]}</b></span><span>${why(...args)}</span>`;
-};
+}
+$('hint').onclick = hint;
+// Setting "Show hint after": the hint appears by itself once a decision has waited that many seconds.
+// Each new decision (and any redraw) restarts the wait; nothing appears while a panel is open.
+let hintTimer;
+function armHint() {
+  clearTimeout(hintTimer);
+  if (cur.phase === 'ask' && +st.set.hint) hintTimer = setTimeout(() => document.querySelector('dialog[open]') || hint(), st.set.hint * 1000);
+}
 
 function peek(on) {
   const c = $('chart');

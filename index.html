@@ -162,8 +162,20 @@
   dialog h2 { margin: 0 0 1rem; font-size: 1.2rem; outline: 0; } /* takes focus on open, so no button shows a focus ring */
   dialog label, dialog .lab { display: grid; gap: .3rem; margin-bottom: .6rem; color: var(--muted); font-size: .9rem; }
   dialog select { font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
-  #help { margin-top: .6rem; }
-  #reset, #help { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  #help, #relock { margin-top: .6rem; }
+  /* Paywall (simulated). Locked controls are dimmed, carry a padlock, and open the unlock panel when tapped. */
+  body:not(.pro) #relock { display: none; }
+  body:not(.pro) :is(label[data-pro], [data-hand]:not([data-hand=h]), [data-intro]:not([data-intro="h,no"])) { position: relative; }
+  body:not(.pro) :is(label[data-pro], [data-hand]:not([data-hand=h]), [data-intro]:not([data-intro="h,no"]))::after { content: '🔒'; position: absolute; right: .5rem; top: .35rem; font-size: .8rem; }
+  body:not(.pro) label[data-pro]::after { top: auto; bottom: .7rem; right: 2.2rem; }
+  body:not(.pro) label[data-pro] select { pointer-events: none; opacity: .5; }
+  #pay p, #pay ul { margin: 0 0 .75rem; color: var(--muted); font-size: .9rem; }
+  #pay ul { padding-left: 1.2rem; color: var(--ink); }
+  #pay button, #more { width: 100%; margin-top: .5rem; min-height: 2.75rem; }
+  #buy { display: grid; gap: .1rem; padding: .6rem; font-weight: 400; font-size: .8rem; }
+  #buy b { font-size: 1.05rem; }
+  #restore, #later, #more { background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+  #reset, #help, #relock { width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   #peek {
     grid-area: peek; width: 100%; min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted);
     -webkit-tap-highlight-color: transparent; /* iOS draws a dark box over a held button otherwise */
@@ -231,13 +243,13 @@
       <button data-hand="p">Pairs</button>
     </div>
   </div>
-  <label>Double
+  <label data-pro>Double
     <select data-set="dbl">
       <option value="no">Off: hit or stand only</option>
       <option value="yes">On</option>
     </select>
   </label>
-  <label>Decks in the shoe
+  <label data-pro>Decks in the shoe
     <select data-set="decks">
       <option value="1">1 deck</option>
       <option value="2">2 decks</option>
@@ -249,19 +261,19 @@
       <option value="8">8 decks</option>
     </select>
   </label>
-  <label>Dealer on soft 17
+  <label data-pro>Dealer on soft 17
     <select data-set="soft17">
       <option value="s">Stands</option>
       <option value="h">Hits</option>
     </select>
   </label>
-  <label>Double after a split
+  <label data-pro>Double after a split
     <select data-set="das">
       <option value="yes">Allowed</option>
       <option value="no">Not allowed</option>
     </select>
   </label>
-  <label>Surrender (give up for half the bet)
+  <label data-pro>Surrender (give up for half the bet)
     <select data-set="sur">
       <option value="no">Not allowed</option>
       <option value="yes">Allowed</option>
@@ -295,6 +307,7 @@
   </label>
   <button id="reset" type="button"></button>
   <button id="help" type="button">Where to start</button>
+  <button id="relock" type="button">Test: lock again</button>
 </dialog>
 
 <dialog id="intro" aria-labelledby="intro-title">
@@ -305,6 +318,19 @@
   <button data-intro="hs,yes"><b>3 · Add soft hands</b>Adds hands with an ace that counts as 11.</button>
   <button data-intro="hsp,yes"><b>4 · Everything</b>Adds pairs and splitting them into two hands.</button>
   <p>Under the gear, top right, you can pick any mix of hard hands, soft hands and pairs, and turn doubling on or off.</p>
+</dialog>
+<dialog id="pay" aria-labelledby="pay-title">
+  <h2 id="pay-title" tabindex="-1" autofocus>Unlock everything</h2>
+  <p>The free version trains hard hands with Hit and Stand. One purchase adds:</p>
+  <ul>
+    <li>Soft hands and pairs</li>
+    <li>Double, Split and Surrender</li>
+    <li>1 to 8 decks and the table rules</li>
+    <li>Your full progress history</li>
+  </ul>
+  <button id="buy" type="button"><b>Unlock · one-time purchase</b>Test mode: no money is taken.</button>
+  <button id="restore" type="button">Restore purchase</button>
+  <button id="later" type="button">Not now</button>
 </dialog>
 <dialog id="stats" aria-labelledby="stats-title">
   <h2 id="stats-title" tabindex="-1" autofocus>Progress</h2>
@@ -475,6 +501,13 @@ if (!st.set.hands) {
   Object.assign(st, { miss: {}, done: {}, rounds: {}, hist: {} });
   delete st.level; delete st.levels;
 }
+// Simulated paywall, to try the mechanics before a real store purchase exists.
+// shortcut: st.pro is a plain saved flag anyone can flip; a real lock needs the store's receipt, in the App Store version.
+// Locking sets the paid settings to their free values and keeps yours aside (st.keep); unlocking puts them back.
+const FREE = { hands: 'h', dbl: 'no', sur: 'no', decks: 6, soft17: 's', das: 'yes' };
+function lock() { st.pro = false; st.keep = Object.fromEntries(Object.keys(FREE).map(k => [k, st.set[k]])); Object.assign(st.set, FREE); }
+function unlock() { st.pro = true; Object.assign(st.set, st.keep); delete st.keep; }
+if (!st.pro && !st.keep) lock(); // first launch with the paywall: start locked, keeping any existing settings aside
 const has = t => st.set.hands.includes(t), dblOn = () => st.set.dbl === 'yes';
 const mode = () => st.set.hands + (dblOn() ? '+d' : ''); // the recent-answers line is kept per mix
 if (st.set.btn === 'auto') st.set.btn = 'right'; // Auto (tilt sensor) was removed; swiping replaced it
@@ -763,6 +796,7 @@ addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') peek(false); }
 for (const b of document.querySelectorAll('[data-a]')) b.onclick = () => answer(b.dataset.a);
 // Hand types toggle on and off; the last one can't be switched off.
 for (const b of document.querySelectorAll('[data-hand]')) b.onclick = () => {
+  if (!st.pro && b.dataset.hand !== 'h') return pay();
   const next = 'hsp'.split('').filter(t => has(t) !== (t === b.dataset.hand)).join('');
   if (!next) return;
   st.set.hands = next; save(); deal();
@@ -782,6 +816,7 @@ table.addEventListener('touchend', e => {
 }, { passive: true });
 function applySettings() {
   document.body.dataset.btn = st.set.btn;
+  document.body.classList.toggle('pro', !!st.pro);
   document.body.dataset.peek = st.set.peek;
   for (const el of document.querySelectorAll('[data-set]')) el.value = st.set[el.dataset.set];
 }
@@ -807,7 +842,9 @@ function showStats(sel = dayKey()) {
   const days = Array.from({ length: 14 }, (_, i) => dayKey(13 - i));
   $('stats-body').innerHTML = `<div class="tiles"><div><b>${pct(today)}</b>today · ${today[1]} of ${today[0]}</div>`
     + `<div><b>${streak}</b>day${streak === 1 ? '' : 's'} in a row</div><div><b>${pct(all)}</b>all time · ${all[0]} answers</div></div>`
-    + `<div class="lab">Right answers a day, last 14 days<div class="bars">${days.map(k =>
+    + (st.pro ? '' : `<button type="button" id="more">🔒 Unlock your history: 14 days, rounds and hand types</button>`);
+  if (!st.pro) return void ($('more').onclick = () => pay());
+  $('stats-body').innerHTML += `<div class="lab">Right answers a day, last 14 days<div class="bars">${days.map(k =>
       `<button type="button" data-day="${k}" aria-label="${say(k)}" aria-pressed="${k === sel}" style="--h:${of(k)[0] ? 100 * of(k)[1] / of(k)[0] : 0}%"${of(k)[0] ? '' : ' disabled'}></button>`).join('')}</div>`
     + `<div class="ends"><span>${nice(days[0])}</span><span>Today</span></div><p id="day" aria-live="polite">${say(sel)}</p></div>`
     + `<div class="lab">Every hand once: this round${TYPES.map(([t, name]) => { const all = scenarios(t), n = all.filter(o => st.done[o.k]).length;
@@ -836,11 +873,23 @@ addEventListener('keydown', e => {
 deal();
 // First run only: a screen with four starting points, each a mix of hands with doubling on or off. Closing it any way counts as seen.
 for (const b of document.querySelectorAll('[data-intro]')) b.onclick = () => {
-  [st.set.hands, st.set.dbl] = b.dataset.intro.split(',');
-  applySettings(); deal(); $('intro').close();
+  const start = () => { [st.set.hands, st.set.dbl] = b.dataset.intro.split(','); save(); applySettings(); deal(); };
+  $('intro').close();
+  if (st.pro || b.dataset.intro === 'h,no') start(); else pay(start); // a locked start is applied once unlocked
 };
 $('intro').onclose = () => { st.seen = true; save(); };
 if (!st.seen) $('intro').showModal();
+// The unlock panel. then = what the locked tap was trying to do, carried out after a purchase.
+let afterPay;
+function pay(then) {
+  afterPay = then;
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  $('pay').showModal();
+}
+for (const id of ['buy', 'restore']) $(id).onclick = () => { unlock(); save(); applySettings(); deal(); $('pay').close(); afterPay?.(); };
+$('later').onclick = () => $('pay').close();
+$('relock').onclick = () => { lock(); save(); applySettings(); deal(); };
+for (const l of document.querySelectorAll('label[data-pro]')) l.addEventListener('click', e => { if (!st.pro) { e.preventDefault(); pay(); } });
 $('help').onclick = () => { $('settings').close(); $('intro').showModal(); }; // the same screen, on request
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // fails on file://, which is fine
 </script>

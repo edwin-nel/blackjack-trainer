@@ -1017,6 +1017,7 @@ function finish() {
     st.score += pts;
     x.res = Math.sign(pts); // for the glow on the winning cards
     st.pts[pts > 0 ? 0 : 1] += Math.abs(pts); // a win adds to your side, a loss or surrender to the dealer's
+    if (t > 21 && cur.hands.length === 1) return ''; // a bust is plain to see on the table
     return (cur.hands.length > 1 ? `Hand ${j + 1}: ` : '') + (
       x.gaveUp ? `You surrender and keep half your bet.`
       : t > 21 ? `You bust with ${t}.`
@@ -1025,7 +1026,7 @@ function finish() {
       : t > dt ? `You win, ${t} against ${dt}.`
       : t < dt ? `You lose, ${t} against ${dt}.`
       : `Push at ${t}.`);
-  }).join('<br>') + (dt < 17 ? '<br>The dealer has nothing left to beat, so draws no more.' : '') + '</span>';
+  }).join('<br>') + '</span>';
   save();
   render();
 }

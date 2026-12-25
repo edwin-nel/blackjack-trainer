@@ -1091,8 +1091,8 @@ function chartHtml() {
   if (show('h')) section('Your hard total', range(17, lo, t => [t === 17 ? '17+' : t === lo ? `≤${lo}` : t, `h${t}`, t]));
   if (show('s')) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
   if (show('p')) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
-  // The key: plain plays on one line, then the Double marks, then the Surrender marks.
-  const KEY = [[['H', 'Hit'], ['S', 'Stand'], ['/', 'Split']], [['D', 'Double or Hit'], ['Ds', 'Double or Stand']],
+  // The key: the plain plays and Double on one line, then Double or Stand where the chart has it, then the Surrender marks.
+  const KEY = [[['H', 'Hit'], ['S', 'Stand'], ['/', 'Split'], ['D', 'Double or Hit']], [['Ds', 'Double or Stand']],
     [['R', 'Surrender or Hit'], ['Rs', 'Surrender or Stand'], ['R/', 'Surrender or Split']]];
   const notes = [...KEY.map(line => line.filter(([m]) => used.has(m)).map(([m, name]) => `${m} = ${name}`).join(' · ')),
     // The house rules this chart is for, as set in Settings: always all of them, on two lines.

@@ -309,6 +309,12 @@
   .chip.P, #chart td.P { background: #86efac; }
   .chip.R, #chart td.R { background: #e5e7eb; }
   #chart td.cur { outline: 3px solid #fff; outline-offset: -1px; box-shadow: inset 0 0 0 3px var(--black); }
+  /* A decision already made in this hand: a numbered badge on the cell's corner. */
+  #chart td { position: relative; }
+  #chart td i { position: absolute; top: -.5em; left: -.5em; z-index: 1; min-width: 1.6em; height: 1.6em; padding: 0 .3em; border-radius: 1em; border: 2px solid #fff;
+    display: grid; place-items: center; font: 700 .85em/1 system-ui, sans-serif; color: #fff; }
+  #chart td i.ok { background: #15803d; }
+  #chart td i.no { background: #b91c1c; }
   #chart td.weak { background-image: linear-gradient(225deg, var(--black) 0 .5em, transparent .5em); } /* dark corner flag */
   #chart caption { caption-side: bottom; color: var(--muted); line-height: var(--rh); font-size: .85em; text-wrap: balance; }
   [hidden] { display: none !important; }
@@ -927,6 +933,7 @@ function answer(a) {
     || (a === 'P' && !pairOf(h)) || (a === 'D' && !canD(h)) || (a === 'R' && !canR(h))) return;
   const { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), ...rules(), canR(h), house()];
   cur.last = spot(h); // remembered before the answer is played, so the chart can still mark it after the hand ends
+  (cur.path ||= []).push([cur.last.here, a === best(...args)]); // every decision of this hand, for the chart: where it was and whether it was right
   // A play made after the hint or the chart was shown is counted as a miss, even if it is the right one.
   const want = best(...args), right = a === want, ok = right && !cur.hinted;
   const hist = st.hist[mode()] ||= [];
@@ -1032,7 +1039,11 @@ const spot = h => {
 // The chart is built from best(), so it can never disagree with the grading. It shows only what you practise.
 function chartHtml() {
   // Mid-hand the chart marks the decision in front of you; once the hand is over it marks the last one you made.
-  const { here } = cur.phase === 'over' ? cur.last : spot(hand()), ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  const over = cur.phase === 'over', { here } = over ? cur.last : spot(hand()), ups = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  // The decisions you have made in this hand, as numbered badges on their cells: green where right, red where wrong.
+  // Two decisions on one cell share a badge; a wrong one turns it red.
+  const path = cur.path || [], steps = key => { const n = path.flatMap(([k], i) => k === key ? [i + 1] : []);
+    return n.length ? `<i class="${n.every(i => path[i - 1][1]) ? 'ok' : 'no'}">${n.join('·')}<span class="sr">${n.every(i => path[i - 1][1]) ? ' right' : ' wrong'}</span></i>` : ''; };
   if (st.set.cols === 'desc') ups.reverse();
   const used = new Set();
   let anyWeak = false;
@@ -1052,7 +1063,7 @@ function chartHtml() {
       const keys = key === 'h17' ? ['h17', 'h18', 'h19'] : key === `h${lo}` ? ['h5', 'h6', 'h7', 'h8'].slice(0, lo - 4) : [key];
       const weak = keys.some(f => st.miss[`${f}:${u}`] || st.miss[`${f}:${u}:3`]);
       anyWeak ||= weak;
-      return `<td class="${a}${weak ? ' weak' : ''}${key === here && u === cur.up ? ' cur' : ''}">${text}</td>`;
+      return `<td class="${a}${weak ? ' weak' : ''}${key === here && u === cur.up ? ' cur' : ''}">${text}${u === cur.up ? steps(key) : ''}</td>`;
     }).join('')}</tr>`;
   };
   const range = (hi, lo, f) => Array.from({ length: hi - lo + 1 }, (_, i) => f(st.set.rows === 'asc' ? lo + i : hi - i));

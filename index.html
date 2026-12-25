@@ -140,10 +140,9 @@
     font: 600 min(.65rem, 3.3cqw) Georgia, serif; letter-spacing: .14em; /* 3.3cqw keeps the line inside a narrow table */ text-transform: uppercase; white-space: nowrap; }
   .row { position: relative; } /* cards and labels lie on top of the printing */
   section:has(.hand + .hand) { --m: 2; }
-  /* Two cards sit side by side. From its third card on, a hand is fanned like on a real table, each card covering
-     15% of the one before, so a hit doesn't shrink everything; 15% still leaves every rank in full view.
-     --fit is how many card widths the longest row spans. */
-  section:has(.card:nth-child(3)) { --fit: calc(1 + (var(--n) - 1) * .85); }
+  /* Two cards sit side by side. From its third card on, a hand is fanned like on a real table: the cards slide under
+     each other so the hand stays as wide as two cards (--k is the hand's card count, set by the script), and a hit
+     never shrinks anything. A covered card shows its rank in the corner. --fit is how many card widths a row spans. */
   .row { display: grid; gap: .4rem; justify-items: center; }
   /* One line always: the longest label, "You have a pair of aces", is 18.3em wide, so 5.1cqw keeps it inside a narrow table. */
   .label { color: var(--muted); font-size: min(.9rem, 5.1cqw); text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; }
@@ -160,7 +159,7 @@
     display: flex; justify-content: center;
   }
   .card + .card { margin-left: calc(var(--cw) * .06); }
-  .hand:has(.card:nth-child(3)) .card + .card { margin-left: calc(var(--cw) * -.15); }
+  .hand:has(.card:nth-child(3)) .card + .card { margin-left: calc(var(--cw) * (1.06 / (var(--k) - 1) - 1)); }
   .hand.waiting { opacity: .45; }
   .card {
     width: var(--cw); height: calc(var(--cw) * 1.4); border-radius: calc(var(--cw) * .1); background: var(--card); color: var(--black);
@@ -190,6 +189,10 @@
   .card i { position: absolute; top: calc(var(--cw) * .03); left: calc(var(--cw) * .05); font-style: normal; font-size: calc(var(--cw) * .35); line-height: 1; letter-spacing: 0; }
   .card i:last-child { top: auto; left: auto; bottom: calc(var(--cw) * .03); right: calc(var(--cw) * .05); transform: rotate(180deg); }
   .card.red { color: var(--red); }
+  .card i b { display: none; }
+  .hand:has(.card:nth-child(3)) .card:not(:last-child) { font-size: 0; } /* a covered card's large rank would only peek out in part */
+  .hand:has(.card:nth-child(3)) .card:not(:last-child) i:first-child { top: calc(var(--cw) * .04); font-size: calc(var(--cw) * .2); text-align: center; }
+  .hand:has(.card:nth-child(3)) .card:not(:last-child) i:first-child b { display: block; font-size: 1.15em; letter-spacing: -.06em; }
   /* Room is kept free for the feedback, so the cards don't change size when it appears.
      The strategy verdict leads: a tick or cross and the play as a chip in its chart colour. A fault shows your play
      struck out beside the right one, in a red-edged panel. The reason follows; how the hand ended is small, underneath. */
@@ -742,7 +745,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catc
 let cur;
 
 function cardHtml(rank, [sym, name]) {
-  const suit = `<i>${sym}\uFE0E</i>`; // FE0E keeps iOS from drawing the suit as an emoji
+  const suit = `<i><b>${rank}</b>${sym}\uFE0E</i>`; // the small rank shows only on a card another one covers // FE0E keeps iOS from drawing the suit as an emoji
   return `<div class="card${sym === '♥' || sym === '♦' ? ' red' : ''}${rank === 10 ? ' wide' : ''}" role="img" aria-label="${rank} of ${name}">${suit}${rank}${suit}</div>`;
 }
 
@@ -879,7 +882,7 @@ function render() {
   const over = cur.phase === 'over', multi = cur.hands.length > 1;
   const dealer = cur.dealer || [cur.upCard];
   $('dlabel').innerHTML = over ? `Dealer has <b>${value(dealer).total}</b>` : 'Dealer shows';
-  const row = (cards, cls = '') => `<div class="hand${cls}">${cards.join('')}</div>`;
+  const row = (cards, cls = '') => `<div class="hand${cls}" style="--k:${cards.length}">${cards.join('')}</div>`;
   // A card seen for the first time slides in. The hidden card flips instead, and the dealer's draws follow it one by one.
   const put = (c, i, flip) => { const fresh = !shown.has(c); shown.add(c);
     return !fresh ? c.html : c.html.replace('class="card', `${cur.dealer && !flip ? `style="--wait:${.12 * i}s" ` : ''}class="card ${flip ? 'flip' : 'in'}`); };

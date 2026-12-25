@@ -254,6 +254,7 @@
   .two > small, #reset, #how { grid-column: 1 / -1; }
   #how { margin-top: .6rem; }
   .two > small { margin-bottom: .6rem; color: var(--muted); font-size: .8rem; }
+  .two > #ver { margin: .6rem 0 0; text-align: center; }
   dialog select { min-width: 0; width: 100%; font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
   #help, #relock { margin-top: .6rem; }
   body:not(.pro) #help { grid-column: 1 / -1; }
@@ -474,6 +475,7 @@
   <button id="how" type="button">How it works</button>
   <button id="help" type="button">Where to start</button>
   <button id="relock" type="button">Test: lock again</button>
+  <small id="ver"></small>
   </div>
 </dialog>
 
@@ -1307,6 +1309,8 @@ $('wipe').onclick = () => {
   Object.assign(st, { hist: {}, miss: {}, score: 0, pts: [0, 0], vs: VS(), days: {}, kinds: {}, done: {}, rounds: {}, costs: [], ins: 0 });
   save(); deal(); showStats();
 };
+// The version is when this copy of the app was published: the page's own date, so it needs no upkeep and shows what the phone is really running.
+$('ver').textContent = 'Version ' + new Date(document.lastModified).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 $('how').onclick = () => { $('settings').close(); $('guide').showModal(); };
 $('help').onclick = () => { $('settings').close(); $('intro').showModal(); }; // the same screen, on request
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // fails on file://, which is fine

@@ -147,7 +147,9 @@
   .row { display: grid; gap: .4rem; justify-items: center; }
   /* One line always: the longest label, "You have a pair of aces", is 18.3em wide, so 5.1cqw keeps it inside a narrow table. */
   .label { color: var(--muted); font-size: min(.9rem, 5.1cqw); text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; }
-  .label b { color: var(--ink); font-size: 1.5em; }
+  /* The total is a dark pill like the scoreboard's. Flex centring puts the words and the pill on one middle line. */
+  .label:has(b) { display: flex; justify-content: center; align-items: center; gap: .45em; }
+  .label b { padding: .1em .45em; border-radius: .35em; background: rgb(0 0 0 / .3); color: var(--ink); font-size: 1.4em; line-height: 1; font-variant-numeric: tabular-nums; }
   .cards { display: grid; gap: var(--gap); }
   /* --cw is the card width; everything on a card scales from it. Every card on the table is the same size, the
      biggest that fits: as tall as an equal share of the table allows (5.8rem is the two labels and the spacing),

@@ -190,18 +190,6 @@
   .card i { position: absolute; top: calc(var(--cw) * .03); left: calc(var(--cw) * .05); font-style: normal; font-size: calc(var(--cw) * .35); line-height: 1; letter-spacing: 0; }
   .card i:last-child { top: auto; left: auto; bottom: calc(var(--cw) * .03); right: calc(var(--cw) * .05); transform: rotate(180deg); }
   .card.red { color: var(--red); }
-  /* Classic cards (a setting): the large-print rank and its corner suits give way to the face built in cardHtml. */
-  .face { display: none; }
-  [data-cards=classic] .card { font-size: 0; letter-spacing: 0; padding: 0; }
-  [data-cards=classic] .card > i { display: none; }
-  [data-cards=classic] .face { display: block; position: absolute; inset: 0; font-size: var(--cw); font-weight: 400; }
-  .face b { position: absolute; top: .04em; left: .05em; width: .2em; text-align: center; font: 700 .19em/.95 system-ui, sans-serif; }
-  .face b:last-child { top: auto; left: auto; bottom: .04em; right: .05em; transform: rotate(180deg); }
-  .wide .face b { letter-spacing: -.08em; }
-  .face u { position: absolute; transform: translate(-50%, -50%); font-size: .22em; line-height: 1; text-decoration: none; }
-  .face u.dn { transform: translate(-50%, -50%) rotate(180deg); }
-  .face.ace u { font-size: .6em; }
-  .face em { position: absolute; inset: 14% 22%; border: .012em solid; border-radius: .04em; display: grid; place-content: center; text-align: center; font: 700 .42em/1.05 Georgia, serif; }
   /* Room is kept free for the feedback, so the cards don't change size when it appears.
      The strategy verdict leads: a tick or cross and the play as a chip in its chart colour. A fault shows your play
      struck out beside the right one, in a red-edged panel. The reason follows; how the hand ended is small, underneath. */
@@ -436,12 +424,6 @@
       <option value="green">Green</option>
       <option value="blue">Blue</option>
       <option value="burgundy">Burgundy</option>
-    </select>
-  </label>
-  <label>Cards
-    <select data-set="cards">
-      <option value="big">Large print</option>
-      <option value="classic">Classic</option>
     </select>
   </label>
   <label>Answer buttons
@@ -725,7 +707,7 @@ const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 // of its hand type; rounds = finished rounds per hand type (h, s, p).
 let st = { hist: {}, miss: {}, score: 0, days: {}, kinds: {}, done: {}, rounds: {} };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
-st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', hole: 'yes', felt: 'green', cards: 'big', peek: 'tap', hint: 'never', ...st.set }; // settings, with defaults for anything not saved yet
+st.set = { btn: 'right', cols: 'desc', rows: 'desc', decks: 6, soft17: 's', das: 'yes', sur: 'no', hole: 'yes', felt: 'green', peek: 'tap', hint: 'never', ...st.set }; // settings, with defaults for anything not saved yet
 // What you practise: hands = any of h (hard), s (soft), p (pairs); dbl = whether Double is a play. These replaced four
 // fixed levels, so an older install is carried over, and its weak spots and rounds (kept per level) start again.
 if (!st.set.hands) {
@@ -761,15 +743,7 @@ let cur;
 
 function cardHtml(rank, [sym, name]) {
   const suit = `<i>${sym}\uFE0E</i>`; // FE0E keeps iOS from drawing the suit as an emoji
-  // The classic face, shown when Settings say so: rank and suit in two corners, and the pips laid out as on a real card.
-  // A picture card has no portrait: a framed letter over its suit.
-  const corner = `<b>${rank}<br>${sym}\uFE0E</b>`, X = [35, 50, 65], rows4 = [20, 40, 60, 80];
-  const sides = ys => ys.flatMap(y => [[0, y], [2, y]]);
-  const PIPS = { A: [[1, 50]], 2: [[1, 20], [1, 80]], 3: [[1, 20], [1, 50], [1, 80]], 4: sides([20, 80]), 5: [...sides([20, 80]), [1, 50]], 6: sides([20, 50, 80]),
-    7: [...sides([20, 50, 80]), [1, 35]], 8: [...sides([20, 50, 80]), [1, 35], [1, 65]], 9: [...sides(rows4), [1, 50]], 10: [...sides(rows4), [1, 30], [1, 70]] }[rank];
-  const face = `<span class="face${PIPS ? rank === 'A' ? ' ace' : '' : ' court'}" aria-hidden="true">${corner}${PIPS
-    ? PIPS.map(([x, y]) => `<u style="left:${X[x]}%;top:${y}%"${y > 50 ? ' class="dn"' : ''}>${sym}\uFE0E</u>`).join('') : `<em>${rank}<br>${sym}\uFE0E</em>`}${corner}</span>`;
-  return `<div class="card${sym === '♥' || sym === '♦' ? ' red' : ''}${rank === 10 ? ' wide' : ''}" role="img" aria-label="${rank} of ${name}">${suit}${rank}${suit}${face}</div>`;
+  return `<div class="card${sym === '♥' || sym === '♦' ? ' red' : ''}${rank === 10 ? ' wide' : ''}" role="img" aria-label="${rank} of ${name}">${suit}${rank}${suit}</div>`;
 }
 
 // The shoe holds the number of decks chosen in Settings. Cards leave it as they are dealt, and it is shuffled
@@ -1225,7 +1199,6 @@ function applySettings() {
   document.body.dataset.btn = st.set.btn;
   document.body.classList.toggle('pro', !!st.pro);
   document.body.dataset.peek = st.set.peek;
-  document.body.dataset.cards = st.set.cards;
   $('hint').hidden = guided(); // the right play is already lit on every decision
   for (const el of document.querySelectorAll('[data-set]')) el.value = st.set[el.dataset.set];
   document.querySelector('[data-set=sur]').disabled = nh(); // not offered without a hole card

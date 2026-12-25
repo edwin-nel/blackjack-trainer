@@ -173,13 +173,18 @@
   .card.flip { animation: flip .3s ease-in-out; }
   .card.flip::after { content: ""; position: absolute; inset: 0; border-radius: inherit; animation: unhide .3s step-end forwards;
     background: repeating-linear-gradient(45deg, #7f1d1d 0 calc(var(--cw) * .07), #991b1b 0 calc(var(--cw) * .14)); border: calc(var(--cw) * .045) solid var(--card); }
-  @keyframes flip { 50% { transform: perspective(40rem) rotateY(90deg); } }
+  @keyframes flip { from, 99% { z-index: 1; } 50% { transform: perspective(40rem) rotateY(90deg); } } /* on top while it turns, or the fan would hide the turn */
   @keyframes unhide { 50%, to { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .card.in, .card.flip, .card.flip::after { animation: none; } .card.flip::after { display: none; } }
   /* The card you get on a double lies sideways, as at a real table; shrunk so it still fits its place in the row. */
   .card.side { transform: rotate(90deg) scale(.72); }
   /* Once the hole card has turned, the winning side's cards glow and the losing side dims. */
   .hand.won .card { animation: glow .3s .4s forwards; }
+  /* A winning card that is also arriving or turning keeps that animation too: the glow alone would replace it. */
+  @media (prefers-reduced-motion: no-preference) {
+    .hand.won .card.in { animation: slide .18s ease-out backwards, glow .3s forwards; animation-delay: var(--wait, 0s), .4s; }
+    .hand.won .card.flip { animation: flip .3s ease-in-out, glow .3s .4s forwards; }
+  }
   .hand.lost { animation: dim .3s .4s forwards; }
   @keyframes glow { to { box-shadow: 0 0 0 calc(var(--cw) * .03) #fde047, 0 0 calc(var(--cw) * .28) #fde047; } }
   @keyframes dim { to { opacity: .55; } }
@@ -885,7 +890,7 @@ function render() {
   const row = (cards, cls = '') => `<div class="hand${cls}" style="--k:${cards.length}">${cards.join('')}</div>`;
   // A card seen for the first time slides in. The hidden card flips instead, and the dealer's draws follow it one by one.
   const put = (c, i, flip) => { const fresh = !shown.has(c); shown.add(c);
-    return !fresh ? c.html : c.html.replace('class="card', `${cur.dealer && !flip ? `style="--wait:${.12 * i}s" ` : ''}class="card ${flip ? 'flip' : 'in'}`); };
+    return !fresh ? c.html : c.html.replace('class="card', `${cur.dealer && !flip ? `style="--wait:${cur.nh ? .12 * i : .3 + .12 * (i - 2)}s" ` : ''}class="card ${flip ? 'flip' : 'in'}`); };
   const fresh = !shown.has(cur.upCard);
   const tone = n => n > 0 ? ' won' : n < 0 ? ' lost' : '';
   // The dealer's cards are marked only when every hand went the same way.
@@ -897,7 +902,7 @@ function render() {
   // A card that was already on the table glides to its new place, so a split shows the two cards moving apart.
   drawn = [...dealer, ...(cur.dealer || cur.nh ? [] : [null]), ...cur.hands.flatMap(x => x.cards)];
   if (!calm.matches) document.querySelectorAll('section .card').forEach((el, i) => {
-    const a = was.get(drawn[i]), b = el.getBoundingClientRect();
+    const a = was.get(drawn[i]) || (drawn[i] === cur.hole && was.get(null)), b = el.getBoundingClientRect(); // the hole card was the face-down one
     if (drawn[i] && a && Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 2)
       el.animate({ translate: [`${a.left + a.width / 2 - b.left - b.width / 2}px ${a.top + a.height / 2 - b.top - b.height / 2}px`, '0 0'] }, { duration: 200, easing: 'ease-out' });
   });

@@ -254,7 +254,7 @@
   .two > small, #reset, #how { grid-column: 1 / -1; }
   #how { margin-top: .6rem; }
   .two > small { margin-bottom: .6rem; color: var(--muted); font-size: .8rem; }
-  .two > #ver { margin: .6rem 0 0; text-align: center; }
+  #ver { position: absolute; top: 1.25rem; right: 1.25rem; line-height: 1.5rem; color: var(--muted); font-size: .75rem; } /* level with the heading */
   dialog select { min-width: 0; width: 100%; font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: .6rem; background: var(--btn); color: var(--btn-ink); }
   #help, #relock { margin-top: .6rem; }
   body:not(.pro) #help { grid-column: 1 / -1; }
@@ -376,6 +376,7 @@
 <div id="chart" hidden></div>
 <dialog id="settings" aria-labelledby="set-title">
   <h2 id="set-title" tabindex="-1" autofocus>Settings</h2>
+  <small id="ver"></small>
   <div class="lab">Hands to practise (pick any)
     <div class="levels" role="group" aria-label="Hands to practise">
       <button data-hand="h">Hard</button>
@@ -475,7 +476,6 @@
   <button id="how" type="button">How it works</button>
   <button id="help" type="button">Where to start</button>
   <button id="relock" type="button">Test: lock again</button>
-  <small id="ver"></small>
   </div>
 </dialog>
 

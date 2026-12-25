@@ -312,7 +312,8 @@
   /* A decision already made in this hand: a numbered badge on the cell's corner. */
   #chart td { position: relative; }
   #chart td i { position: absolute; top: -.5em; left: -.5em; z-index: 1; min-width: 1.6em; height: 1.6em; padding: 0 .3em; border-radius: 1em; border: 2px solid #fff;
-    display: grid; place-items: center; font: 700 .85em/1 system-ui, sans-serif; color: #fff; }
+    display: grid; place-items: center; font: 700 .85em/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff;
+    text-box: trim-both cap alphabetic; } /* centres the digit itself, not the taller line box around it */
   #chart td i.ok { background: #15803d; }
   #chart td i.no { background: #b91c1c; }
   #chart td.weak { background-image: linear-gradient(225deg, var(--black) 0 .5em, transparent .5em); } /* dark corner flag */

@@ -540,12 +540,17 @@
 // full screen height used. navigator.standalone exists only on iOS, so nothing else is affected.
 function fitScreen() {
   const root = document.documentElement, top = parseFloat(getComputedStyle(root).getPropertyValue('--sat')) || 0;
-  const short = !!navigator.standalone && top > 0 && matchMedia('(orientation: portrait)').matches && screen.height - innerHeight > 1;
+  // Once the full height is in use it stays in use until the device is turned: if using it changed the reported
+  // viewport, re-measuring would switch it off and on again without end, which shows as a shaking screen.
+  const short = !!navigator.standalone && top > 0 && matchMedia('(orientation: portrait)').matches && (root.classList.contains('tall') || screen.height - innerHeight > 1);
   root.classList.toggle('tall', short);
   root.style.setProperty('--app-h', short ? screen.height + 'px' : '100dvh');
 }
 fitScreen();
-addEventListener('resize', fitScreen);
+// Turning the device sends a burst of resize events with half-way sizes. The screen is measured once the burst is over,
+// not on every one, and the printed rule is then placed again for the new layout.
+let fitTimer;
+addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { fitScreen(); printing(); }, 200); });
 // Rules: no resplitting. Settings choose the rest: late surrender (first two cards only, not after a split), n = decks in the shoe, h17 = dealer hits soft 17
 // (else stands), das = double after split allowed. 1 and 2 decks each change a few doubles and splits.
 // Every table (1 to 8 decks, each with all four rule combinations) was checked cell by cell against exact expected values computed for that shoe and
@@ -872,6 +877,7 @@ function printing() {
   house.hidden = bottom - top < house.offsetHeight + 6;
 }
 addEventListener('resize', printing);
+addEventListener('load', printing); document.fonts.ready.then(printing); // the first layout can still shift once everything has loaded
 const shown = new WeakSet(); // cards already on the table, so only a new one is animated
 let drawn = []; // the cards behind the card elements now on screen, in order
 const calm = matchMedia('(prefers-reduced-motion: reduce)');

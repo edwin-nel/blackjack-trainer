@@ -1095,9 +1095,10 @@ function chartHtml() {
   const KEY = [[['H', 'Hit'], ['S', 'Stand'], ['/', 'Split']], [['D', 'Double or Hit'], ['Ds', 'Double or Stand']],
     [['R', 'Surrender or Hit'], ['Rs', 'Surrender or Stand'], ['R/', 'Surrender or Split']]];
   const notes = [...KEY.map(line => line.filter(([m]) => used.has(m)).map(([m, name]) => `${m} = ${name}`).join(' · ')),
-    [decks() <= 2 && (decks() === 1 ? 'Single deck' : '2 decks'), st.set.soft17 === 'h' && 'Dealer hits soft 17',
-      has('p') && dblOn() && st.set.das === 'no' && 'No double after split',
-      +st.set.dbl && `Double on ${st.set.dbl === '9' ? '9, 10, 11' : '10, 11'} only`, nh() && 'No hole card'].filter(Boolean).join(' · '),
+    // The house rules this chart is for, as set in Settings: always all of them, on two lines.
+    `${decks()} deck${decks() > 1 ? 's' : ''} · Dealer ${st.set.soft17 === 'h' ? 'hits' : 'stands on'} soft 17 · ${nh() ? 'No hole card' : 'Hole card'}`,
+    `Double ${{ no: 'off', yes: 'any two cards', 9: 'on 9, 10, 11 only', 10: 'on 10, 11 only' }[st.set.dbl]}`
+      + (dblOn() ? ` · ${st.set.das === 'no' ? 'not ' : ''}after split` : '') + ` · ${surOn() ? 'Surrender' : 'No surrender'}`,
     anyWeak && '◥ = a hand you missed'].filter(Boolean);
   // --rows: every table row plus the lines of notes, so the stylesheet can make them all fit the screen.
   const first = show('p') ? 13 : 10; // the label column is only as wide as its longest label: "10,10" with pairs, else "17+"

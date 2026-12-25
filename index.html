@@ -134,15 +134,10 @@
     grid-area: table; container-type: size; min-height: 11rem; --n: 2; --m: 1; --fit: 2.06; --gap: .6rem;
     display: grid; align-content: space-evenly; justify-items: center; gap: 1rem; position: relative;
   }
-  /* Printed on the felt like a real table: the arc between the dealer and you, and the house rule along the bottom.
-     Neither takes any room, so the cards keep their size; the script shows each only where the felt is bare (see printing). */
-  #arc { position: absolute; left: 50%; transform: translate(-50%, -50%); pointer-events: none; }
-  #arc svg { display: block; width: 100%; fill: var(--print); opacity: .8; }
-  #arc path { fill: none; stroke: var(--print); stroke-width: 1.5; }
-  /* Each letter has its own place and tilt along the curve (worked out once, in the markup): Safari sets text on a path unevenly. */
-  #arc text { font: 700 13px Georgia, serif; }
-  #house { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; pointer-events: none; color: var(--print); opacity: .7;
-    font: 600 .6rem Georgia, serif; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+  /* The house rule is printed on the felt between the dealer's cards and yours, as on a real table. It takes no room,
+     so the cards keep their size; the script places it and shows it only where the felt is bare (see printing). */
+  #house { position: absolute; left: 0; right: 0; transform: translateY(-50%); text-align: center; pointer-events: none; color: var(--print); opacity: .75;
+    font: 600 min(.65rem, 3.3cqw) Georgia, serif; letter-spacing: .14em; /* 3.3cqw keeps the line inside a narrow table */ text-transform: uppercase; white-space: nowrap; }
   .row { position: relative; } /* cards and labels lie on top of the printing */
   section:has(.hand + .hand) { --m: 2; }
   /* Two cards sit side by side. From its third card on, a hand is fanned like on a real table, each card covering
@@ -328,7 +323,6 @@
   <section aria-label="Table">
     <div id="house" aria-hidden="true"></div>
     <div class="row"><span class="label" id="dlabel">Dealer shows</span><div id="dealer" class="cards"></div></div>
-    <div id="arc" aria-hidden="true"><svg viewBox="0 0 400 38"><path d="M4,1 Q200,23 396,1"/><path d="M14,26 Q200,48 386,26"/><text text-anchor="middle" x="82.0 93.8 105.6 117.4 129.2 141.0 152.8 164.6 176.4 188.2 200.0 211.8 223.6 235.4 247.2 259.0 270.8 282.6 294.4 306.2 318.0" y="24.6 25.4 26.1 26.7 27.3 27.7 28.1 28.4 28.6 28.8 28.8 28.8 28.6 28.4 28.1 27.7 27.3 26.7 26.1 25.4 24.6" rotate="4.1 3.7 3.3 2.9 2.5 2.1 1.6 1.2 0.8 0.4 0.0 -0.4 -0.8 -1.2 -1.6 -2.1 -2.5 -2.9 -3.3 -3.7 -4.1">BLACKJACK PAYS 3 TO 2</text></svg></div>
     <div class="row"><span class="label" id="plabel"></span><div id="player" class="cards"></div></div>
   </section>
 
@@ -835,19 +829,14 @@ function deal() {
   render();
 }
 
-// The printing shows only where the felt is bare, so it never runs under a card or a label:
-// the arc needs the gap between the dealer's cards and your label, the house rule the strip under your cards.
+// The printed rule sits midway between the dealer's cards and your label, and only when that gap is bare felt:
+// it never runs under a card or a label.
 function printing() {
-  const s = document.querySelector('section').getBoundingClientRect(), box = id => $(id).getBoundingClientRect(), arc = $('arc'), house = $('house');
-  arc.hidden = house.hidden = false;
+  const s = document.querySelector('section').getBoundingClientRect(), box = id => $(id).getBoundingClientRect(), house = $('house');
+  house.hidden = false;
   const top = box('dealer').bottom, bottom = box('plabel').top;
-  arc.style.top = (top + bottom) / 2 - s.top + 'px';
-  // The arc is drawn 400 wide by 38 high. In a narrow gap it is drawn smaller, down to where the lettering gets too small to read.
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize); // 16 on a phone, more on a tablet
-  const w = Math.min(s.width, 24 * rem, (bottom - top - 4) * 400 / 38);
-  arc.style.width = w + 'px';
-  arc.hidden = w < 13.75 * rem;
-  house.hidden = s.bottom - box('player').bottom < house.offsetHeight + 4;
+  house.style.top = (top + bottom) / 2 - s.top + 'px';
+  house.hidden = bottom - top < house.offsetHeight + 6;
 }
 addEventListener('resize', printing);
 const shown = new WeakSet(); // cards already on the table, so only a new one is animated

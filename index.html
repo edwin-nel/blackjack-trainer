@@ -524,7 +524,7 @@
   <button id="later" type="button">Not now</button>
 </dialog>
 <dialog id="stats" aria-labelledby="stats-title">
-  <h2 id="stats-title" tabindex="-1" autofocus>Progress</h2>
+  <h2 id="stats-title" tabindex="-1" autofocus>Strategy progress</h2>
   <div id="stats-body"></div>
   <div id="vs" class="lab"></div>
   <button id="reset" type="button"></button>
@@ -1264,7 +1264,7 @@ function showStats(sel = dayKey()) {
   for (const b of document.querySelectorAll('[data-day]')) b.onclick = () => showStats(b.dataset.day); // tap a day to read its numbers
 }
 // One panel, two views: the top-left line opens Progress (strategy, which is skill), the score opens Score (wins and losses, which is mostly luck).
-for (const id of ['progress', 'score']) $(id).onclick = () => { $('stats').dataset.view = id; $('stats-title').textContent = id === 'score' ? 'Score' : 'Progress'; showStats(); $('stats').showModal(); };
+for (const id of ['progress', 'score']) $(id).onclick = () => { $('stats').dataset.view = id; $('stats-title').textContent = id === 'score' ? 'Score: mostly luck' : 'Strategy progress'; showStats(); $('stats').showModal(); };
 // No Done buttons: a tap anywhere outside a panel closes it (Escape and the screen-reader dismiss gesture still work).
 // A tap on the backdrop arrives at the dialog itself; the target check keeps out clicks a select's own list reports.
 for (const d of document.querySelectorAll('dialog')) d.onclick = e => {

@@ -261,8 +261,9 @@
   #buy { display: grid; gap: .1rem; padding: .6rem; font-weight: 400; font-size: .8rem; }
   #buy b { font-size: 1.05rem; }
   #restore, #later, #more { background: transparent; color: var(--ink); border: 1px solid var(--muted); }
-  #wipe { margin-top: .6rem; }
-  #vs { margin-top: 1rem; }
+  #wipe, #stats #reset { margin-top: .6rem; }
+  #stats[data-view=score] :is(#stats-body, #wipe), #stats[data-view=progress] :is(#vs, #reset) { display: none; }
+  #vs { margin: 0; }
   #vs .tiles { margin: .2rem 0 .3rem; }
   #vs p { margin: 0; color: var(--ink); }
   #vs small { color: var(--muted); font-size: .8rem; }
@@ -1228,8 +1229,8 @@ function showStats(sel = dayKey()) {
     + `<div class="lab">Right answers by hand type, all time${TYPES.map(([t, name]) => line(name, st.kinds[t])).join('')}</div>`;
   for (const b of document.querySelectorAll('[data-day]')) b.onclick = () => showStats(b.dataset.day); // tap a day to read its numbers
 }
-$('progress').onclick = () => { showStats(); $('stats').showModal(); };
-$('score').onclick = () => { $('progress').onclick(); $('vs').scrollIntoView(); }; // the score opens the same panel at its own block
+// One panel, two views: the top-left line opens Progress (strategy, which is skill), the score opens Score (wins and losses, which is mostly luck).
+for (const id of ['progress', 'score']) $(id).onclick = () => { $('stats').dataset.view = id; $('stats-title').textContent = id === 'score' ? 'Score' : 'Progress'; showStats(); $('stats').showModal(); };
 // No Done buttons: a tap anywhere outside a panel closes it (Escape and the screen-reader dismiss gesture still work).
 // A tap on the backdrop arrives at the dialog itself; the target check keeps out clicks a select's own list reports.
 for (const d of document.querySelectorAll('dialog')) d.onclick = e => {

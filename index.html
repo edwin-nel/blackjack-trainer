@@ -324,6 +324,9 @@
   #chart td i.ok { background: #15803d; }
   #chart td i.no { background: #b91c1c; }
   #chart td.weak { background-image: linear-gradient(225deg, var(--black) 0 .5em, transparent .5em); } /* dark corner flag */
+  #chart .key { display: inline-block; white-space: nowrap; }
+  #chart .key[hidden] { display: none; }
+  #chart caption.short .opt { display: none; }
   #chart caption { caption-side: bottom; color: var(--muted); line-height: var(--rh); font-size: .85em; text-wrap: balance; }
   [hidden] { display: none !important; }
 </style>
@@ -1091,9 +1094,10 @@ function chartHtml() {
   if (show('h')) section('Your hard total', range(17, lo, t => [t === 17 ? '17+' : t === lo ? `≤${lo}` : t, `h${t}`, t]));
   if (show('s')) section('Your soft hand', range(20, 13, t => [`A,${t - 11}`, `s${t}`, t, true]));
   if (show('p')) section('Your pair', range(11, 2, v => [v === 11 ? 'A,A' : `${v},${v}`, `p${v}`, v === 11 ? 12 : v * 2, false, v]));
-  // The key on one line; the s and / suffixes on Rs and R/ read from the marks already in it. Double or Stand, where the chart has it, gets its own line.
-  const KEY = [[['H', 'Hit'], ['S', 'Stand'], ['/', 'Split'], ['D', 'Double or Hit'], ['R', 'Surrender or Hit']], [['Ds', 'Double or Stand']]];
-  const notes = [...KEY.map(line => line.filter(([m]) => used.has(m)).map(([m, name]) => `${m} = ${name}`).join(' · ')),
+  // The key is one line. The two-letter marks (Ds, Rs, R/) are explained only if the line still fits the width:
+  // their suffixes read from the marks already in it. trimKey drops them once the chart is on screen.
+  const KEY = [['H', 'Hit'], ['S', 'Stand'], ['/', 'Split'], ['D', 'Double or Hit'], ['Ds', 'Double or Stand'], ['R', 'Surrender or Hit'], ['Rs', 'Surrender or Stand'], ['R/', 'Surrender or Split']];
+  const notes = [`<span class="key">${KEY.filter(([m]) => used.has(m)).map(([m, name], i) => `<span${m.length > 1 ? ' class="opt"' : ''}>${i ? ' · ' : ''}${m} = ${name}</span>`).join('')}</span>`,
     // The house rules this chart is for, as set in Settings: always all of them, on two lines.
     `${decks()} deck${decks() > 1 ? 's' : ''} · Dealer ${st.set.soft17 === 'h' ? 'hits' : 'stands on'} soft 17 · ${nh() ? 'No hole card' : 'Hole card'}`,
     `Double ${{ no: 'off', yes: 'any two cards', 9: 'on 9, 10, 11 only', 10: 'on 10, 11 only' }[st.set.dbl]}`
@@ -1125,11 +1129,22 @@ function armHint() {
   if (cur.phase === 'ask' && +st.set.hint) hintTimer = setTimeout(() => document.querySelector('dialog[open]') || hint(), st.set.hint * 1000);
 }
 
+// Too wide for one line with the two-letter marks explained? Then leave those out.
+function trimKey() {
+  const cap = $('chart').querySelector('caption'), key = cap.querySelector('.key');
+  key.hidden = true; // measured without the key, as a line that is too long would stretch the table
+  const room = cap.clientWidth;
+  key.hidden = false;
+  cap.classList.toggle('short', key.offsetWidth > room);
+  if (key.offsetWidth > room) key.style.fontSize = 100 * room / key.offsetWidth + '%'; // still too wide: smaller lettering
+}
+
 function peek(on) {
   const c = $('chart');
   if (on && c.hidden) c.innerHTML = chartHtml();
   if (on && cur.phase === 'ask') cur.hinted ||= 'Chart'; // looking the answer up counts like a hint
   c.hidden = !on;
+  if (on) trimKey();
   $('peek').setAttribute('aria-expanded', on);
 }
 const tap = () => st.set.peek === 'tap'; // setting: the chart opens and closes on a tap instead of only while held
@@ -1144,6 +1159,7 @@ $('chart').onclick = e => {
   st.set[k] = st.set[k] === 'asc' ? 'desc' : 'asc';
   save(); applySettings();
   $('chart').innerHTML = chartHtml();
+  trimKey();
 };
 $('peek').oncontextmenu = e => e.preventDefault();
 $('peek').onclick = e => { if (tap() || e.detail === 0) peek($('chart').hidden); }; // keyboard and screen readers can't hold, so they toggle

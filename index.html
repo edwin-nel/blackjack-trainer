@@ -293,7 +293,9 @@
   #hint[hidden] { display: none; }
   body .foot:has(#hint[hidden]) { grid-template-columns: 1fr; }
   #hint { font-variant-numeric: tabular-nums; white-space: nowrap; } /* the countdown must not make the button's text jump */
-  body:not(.pro) #hint::after { content: ' 🔒'; font-size: .75em; }
+  /* The lock and the word share one middle line: flex centring, and the emoji's own line box trimmed to its picture. */
+  body:not(.pro) #hint { display: flex; align-items: center; justify-content: center; gap: .3em; }
+  body:not(.pro) #hint::after { content: '🔒'; font-size: .75em; line-height: 1; }
   #hint, #peek { min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   /* The play a hint points at: a yellow ring that pulses twice, on the button itself so the thumb learns where it is. */
   .actions button.hinted { outline: 4px solid #fde047; outline-offset: 2px; animation: pulse .6s 2; }

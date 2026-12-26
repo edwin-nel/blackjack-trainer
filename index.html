@@ -1249,7 +1249,7 @@ function showStats(sel = dayKey()) {
   const v = st.vs, n = v.w + v.l + v.p, share = k => n ? Math.round(100 * v[k] / n) + '%' : '–', signed = x => (x > 0 ? '+' : '') + x;
   $('vs').innerHTML = `Against the dealer<div class="tiles"><div><b>${share('w')}</b>won · ${v.w}</div><div><b>${share('l')}</b>lost · ${v.l}</div><div><b>${share('p')}</b>pushed · ${v.p}</div></div>`
     + `<p>Winning run: <b>${v.run}</b> now, <b>${v.best}</b> longest.</p><p>Points from doubles: <b>${signed(v.dbl)}</b>. From splits: <b>${signed(v.spl)}</b>.</p>`
-    + `<small>Luck decides most of this. Even perfect play wins about 42 hands in 100, loses 49 and pushes 9.</small>`;
+    + `<small>Even perfect play wins about 42 hands in 100, loses 49 and pushes 9.</small>`;
   const of = k => st.days[k] || [0, 0], today = of(dayKey());
   const all = Object.values(st.kinds).reduce((a, k) => [a[0] + k[0], a[1] + k[1]], [0, 0]);
   // Days in a row with at least one answer, ending today, or yesterday if today hasn't started yet.

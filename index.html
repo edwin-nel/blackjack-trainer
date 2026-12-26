@@ -292,6 +292,7 @@
   body[data-btn="right"] #hint { order: 1; }
   #hint[hidden] { display: none; }
   body .foot:has(#hint[hidden]) { grid-template-columns: 1fr; }
+  #hint { font-variant-numeric: tabular-nums; white-space: nowrap; } /* the countdown must not make the button's text jump */
   #hint, #peek { min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   /* The play a hint points at: a yellow ring that pulses twice, on the button itself so the thumb learns where it is. */
   .actions button.hinted { outline: 4px solid #fde047; outline-offset: 2px; animation: pulse .6s 2; }
@@ -1139,6 +1140,7 @@ function chartHtml() {
 function hint() {
   if (cur.phase !== 'ask') return;
   const h = hand(), { total, soft } = value(h.cards), args = [total, cur.up, canD(h), soft, pairOf(h), ...rules(), canR(h), house()], want = best(...args);
+  clearInterval(hintTimer); $('hint').textContent = 'Hint'; // the countdown, if one is running, is over
   cur.hinted = 'Hint'; // the play that follows won't count as right
   document.querySelector(`[data-a=${want}]`).classList.add('hinted');
   const f = $('feedback');
@@ -1151,9 +1153,16 @@ $('hint').onclick = hint;
 let hintTimer;
 const guided = () => st.set.hint === 'always'; // setting: learn by following the lit button; nothing is scored or recorded
 function armHint() {
-  clearTimeout(hintTimer);
+  clearInterval(hintTimer);
+  $('hint').textContent = 'Hint';
   if (guided()) return hint(); // guided practice: the right play is lit on every decision
-  if (cur.phase === 'ask' && +st.set.hint) hintTimer = setTimeout(() => document.querySelector('dialog[open]') || hint(), st.set.hint * 1000);
+  if (cur.phase !== 'ask' || !+st.set.hint || cur.hinted === 'Hint') return;
+  // The button counts down the seconds until the hint shows by itself.
+  let left = +st.set.hint;
+  const tick = () => left > 0 ? $('hint').textContent = `Hint · ${left--}` : document.querySelector('dialog[open]') ? armHint.off() : hint();
+  armHint.off = () => { clearInterval(hintTimer); $('hint').textContent = 'Hint'; };
+  tick();
+  hintTimer = setInterval(tick, 1000);
 }
 
 // Too wide for one line with the two-letter marks explained? Then leave those out.

@@ -12,6 +12,7 @@ GitHub Pages serves the `main` branch.
 - The trainer is about strategy. No betting or money readout for now.
 - Store work (App Store, Google Play, real paywall) is parked until the owner reopens it.
 - The classic card faces idea is parked (commit 64e407b, reverted).
+- Sharing score and progress between devices waits for the store (iCloud there); no manual transfer before then.
 
 ## Settled choices
 

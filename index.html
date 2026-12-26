@@ -549,10 +549,12 @@ function fitScreen() {
 }
 fitScreen();
 addEventListener('gesturestart', e => e.preventDefault()); // iOS: stops a pinch that the stylesheet rule alone lets through on older versions
-// Turning the device sends a burst of resize events with half-way sizes. The screen is measured once the burst is over,
-// not on every one, and the printed rule is then placed again for the new layout.
+// Measured at once on every resize: at launch an iPhone reports the short viewport a moment after the page starts, and
+// keeps sending resize events (the screen shakes by a few pixels) until the full height is in use, so waiting for the
+// events to stop would wait for ever. Turning a tablet sends a burst with half-way sizes, so it is measured once more
+// when the burst is over, and the printed rule is then placed again for the new layout.
 let fitTimer;
-addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { fitScreen(); printing(); }, 200); });
+addEventListener('resize', () => { fitScreen(); clearTimeout(fitTimer); fitTimer = setTimeout(() => { fitScreen(); printing(); }, 200); });
 // Rules: no resplitting. Settings choose the rest: late surrender (first two cards only, not after a split), n = decks in the shoe, h17 = dealer hits soft 17
 // (else stands), das = double after split allowed. 1 and 2 decks each change a few doubles and splits.
 // Every table (1 to 8 decks, each with all four rule combinations) was checked cell by cell against exact expected values computed for that shoe and

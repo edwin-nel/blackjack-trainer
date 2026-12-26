@@ -546,11 +546,16 @@
 // full screen height used. navigator.standalone exists only on iOS, so nothing else is affected.
 function fitScreen() {
   const root = document.documentElement, top = parseFloat(getComputedStyle(root).getPropertyValue('--sat')) || 0;
+  // iOS gives the screen's size as held upright, so sideways (an iPad) the full height is the shorter side.
+  // The fix is used only when the app fills the screen's width, so not in an iPad's Split View or floating window.
+  const portrait = matchMedia('(orientation: portrait)').matches, long = Math.max(screen.width, screen.height), narrow = Math.min(screen.width, screen.height);
+  const full = portrait ? long : narrow, fills = Math.abs(innerWidth - (portrait ? narrow : long)) <= 1;
   // Once the full height is in use it stays in use until the device is turned: if using it changed the reported
   // viewport, re-measuring would switch it off and on again without end, which shows as a shaking screen.
-  const short = !!navigator.standalone && top > 0 && matchMedia('(orientation: portrait)').matches && (root.classList.contains('tall') || screen.height - innerHeight > 1);
+  const short = !!navigator.standalone && top > 0 && fills && (root.dataset.tall === String(portrait) || full - innerHeight > 1);
   root.classList.toggle('tall', short);
-  root.style.setProperty('--app-h', short ? screen.height + 'px' : '100dvh');
+  if (short) root.dataset.tall = portrait; else delete root.dataset.tall;
+  root.style.setProperty('--app-h', short ? full + 'px' : '100dvh');
 }
 fitScreen();
 addEventListener('gesturestart', e => e.preventDefault()); // iOS: stops a pinch that the stylesheet rule alone lets through on older versions

@@ -293,6 +293,7 @@
   #hint[hidden] { display: none; }
   body .foot:has(#hint[hidden]) { grid-template-columns: 1fr; }
   #hint { font-variant-numeric: tabular-nums; white-space: nowrap; } /* the countdown must not make the button's text jump */
+  body:not(.pro) #hint::after { content: ' 🔒'; font-size: .75em; }
   #hint, #peek { min-height: 2.75rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
   /* The play a hint points at: a yellow ring that pulses twice, on the button itself so the thumb learns where it is. */
   .actions button.hinted { outline: 4px solid #fde047; outline-offset: 2px; animation: pulse .6s 2; }
@@ -464,7 +465,7 @@
       <option value="asc">Low to high</option>
     </select>
   </label>
-  <label>Show hint after
+  <label data-pro>Show hint after
     <select data-set="hint">
       <option value="never">Never</option>
       <option value="5">5 seconds</option>
@@ -519,6 +520,7 @@
     <li>Soft hands and pairs</li>
     <li>Double, Split and Surrender</li>
     <li>1 to 8 decks and the table rules</li>
+    <li>Hints: the right play lit up, with the reason</li>
     <li>Your full progress history</li>
   </ul>
   <button id="buy" type="button"><b>Unlock · one-time purchase</b>Test mode: no money is taken.</button>
@@ -739,10 +741,11 @@ if (!st.set.hands) {
 // Simulated paywall, to try the mechanics before a real store purchase exists.
 // shortcut: st.pro is a plain saved flag anyone can flip; a real lock needs the store's receipt, in the App Store version.
 // Locking sets the paid settings to their free values and keeps yours aside (st.keep); unlocking puts them back.
-const FREE = { hands: 'h', dbl: 'no', sur: 'no', decks: 6, soft17: 's', das: 'yes', hole: 'yes' };
+const FREE = { hands: 'h', dbl: 'no', sur: 'no', decks: 6, soft17: 's', das: 'yes', hole: 'yes', hint: 'never' };
 function lock() { st.pro = false; st.keep = Object.fromEntries(Object.keys(FREE).map(k => [k, st.set[k]])); Object.assign(st.set, FREE); }
 function unlock() { st.pro = true; Object.assign(st.set, st.keep); delete st.keep; }
 if (!st.pro && !st.keep) lock(); // first launch with the paywall: start locked, keeping any existing settings aside
+if (!st.pro && st.set.hint !== 'never') { st.keep.hint ??= st.set.hint; st.set.hint = 'never'; } // locked before hints joined the purchase
 // pts = points won by [you, dealer]; an older install only kept the difference (st.score), so it starts from that.
 st.pts ||= [Math.max(st.score, 0), Math.max(-st.score, 0)];
 const VS = () => ({ w: 0, l: 0, p: 0, run: 0, best: 0, dbl: 0, spl: 0 });
@@ -1147,7 +1150,7 @@ function hint() {
   f.className = 'note';
   f.innerHTML = `<span class="verdict"><span class="sr">Hint:</span><b class="chip ${want}">${NAMES[want]}</b></span><span>${why(...args)}</span>`;
 }
-$('hint').onclick = hint;
+$('hint').onclick = () => st.pro ? hint() : pay(); // hints are part of the purchase
 // Setting "Show hint after": the hint appears by itself once a decision has waited that many seconds.
 // Each new decision (and any redraw) restarts the wait; nothing appears while a panel is open.
 let hintTimer;

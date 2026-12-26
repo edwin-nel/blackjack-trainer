@@ -340,6 +340,9 @@
   #chart td i.ok { background: #15803d; }
   #chart td i.no { background: #b91c1c; }
   #chart td.weak { background-image: linear-gradient(225deg, var(--black) 0 .5em, transparent .5em); } /* dark corner flag */
+  #chart td.pick { outline: 3px solid #fff; outline-offset: -1px; z-index: 1; }
+  #chart caption.tip { color: var(--ink); line-height: 1.35; font-size: 1em; text-wrap: balance; padding: .3em .5em 0; box-sizing: border-box; overflow: hidden; }
+  #chart caption.tip .chip { font-size: .9em; padding: .05em .5em; margin-right: .2em; }
   #chart .key { display: inline-block; white-space: nowrap; }
   #chart .key[hidden] { display: none; }
   #chart caption.short .opt { display: none; }
@@ -1120,7 +1123,9 @@ function chartHtml() {
       const keys = key === 'h17' ? ['h17', 'h18', 'h19'] : key === `h${lo}` ? ['h5', 'h6', 'h7', 'h8'].slice(0, lo - 4) : [key];
       const weak = keys.some(f => st.miss[`${f}:${u}`] || st.miss[`${f}:${u}:3`]);
       anyWeak ||= weak;
-      return `<td class="${a}${weak ? ' weak' : ''}${key === here && u === cur.up ? ' cur' : ''}">${text}${u === cur.up ? steps(key) : ''}</td>`;
+      // The reason for this block, shown under the chart when it is tapped (see the chart's click handler).
+      const tip = `<b class="chip ${a}">${NAMES[a]}</b> ${why(t, u, dOK(t, soft), soft, pair, ...rules(), surOn(), house())}${or ? ` If that isn't on offer: ${NAMES[or]}.` : ''}`;
+      return `<td class="${a}${weak ? ' weak' : ''}${key === here && u === cur.up ? ' cur' : ''}" data-tip="${tip.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">${text}${u === cur.up ? steps(key) : ''}</td>`;
     }).join('')}</tr>`;
   };
   const range = (hi, lo, f) => Array.from({ length: hi - lo + 1 }, (_, i) => f(st.set.rows === 'asc' ? lo + i : hi - i));
@@ -1199,7 +1204,16 @@ for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, ()
 // Only reachable in tap mode, where the open chart takes taps (see stylesheet). A tap on a dealer card in the header
 // row, or on a hand in the header column, flips that order (high to low, low to high); any other tap closes the chart.
 $('chart').onclick = e => {
-  const head = e.target.closest('th[scope]');
+  const head = e.target.closest('th[scope]'), cell = e.target.closest('td');
+  if (cell) { // a tap on a block rings it and shows its reason where the key was; the space is held so the chart doesn't move
+    const cap = $('chart').querySelector('caption');
+    cap.style.height = cap.offsetHeight + 'px';
+    cap.className = 'tip';
+    cap.innerHTML = cell.dataset.tip;
+    for (let f = 100; (cap.style.fontSize = f + '%', cap.scrollHeight > cap.clientHeight + 1) && f > 60; f -= 5); // a long reason gets smaller lettering to fit
+    $('chart').querySelector('.pick')?.classList.remove('pick');
+    return cell.classList.add('pick');
+  }
   if (!head) return peek(false);
   const k = head.scope === 'col' ? 'cols' : 'rows';
   st.set[k] = st.set[k] === 'asc' ? 'desc' : 'asc';

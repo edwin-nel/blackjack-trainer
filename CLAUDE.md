@@ -26,6 +26,15 @@ GitHub Pages serves the `main` branch.
 - Settings opens from a gear icon at the top right.
 - House rules stay as they are: one split per hand, split aces get one card each.
 
+## Screen height (settled after much back and forth; do not rework lightly)
+
+- In an iOS Home Screen app the reported window height is unreliable: short by the status bar, late, and jittering.
+  `fitScreen()` therefore takes the height from the screen's own size and never compares or waits. Do not add
+  measuring, debouncing-before-acting or latching there again; those caused a dead strip and a shaking screen.
+- Tapping the version line in Settings shows what the device reports (screen · window · top inset · sizing).
+  Ask the owner for a screenshot of that before changing any sizing code.
+- The store app will own its window, so none of this applies there.
+
 ## Checking a change
 
 - Playwright with the pre-installed Chromium; load `index.html?noins` to keep the random insurance question out of tests.

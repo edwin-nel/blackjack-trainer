@@ -541,30 +541,30 @@
 'use strict';
 // An iOS home-screen app comes in two shapes, set for good when it is added to the Home Screen.
 // Added before this page asked to draw under the status bar, it sits below the bar and its viewport is right.
-// Added since, it draws under the bar, and some iOS versions then report a viewport short by the bar's height,
-// leaving a dead band at the bottom. Only that second shape has a top safe-area inset, so only then is the
-// full screen height used. navigator.standalone exists only on iOS, so nothing else is affected.
+// Added since, it draws under the bar (it has a top safe-area inset), and iOS then often reports a viewport short by
+// the bar's height, late, and with a few pixels of jitter: a dead strip at the bottom and a shaking screen.
+// So in that shape the reported height is not used at all. The app fills the screen, and the screen's size never
+// changes, so the height comes from the screen itself. Nothing is waited for and nothing is compared over time,
+// which is what went wrong before. navigator.standalone exists only on iOS, so nothing else is affected.
 function fitScreen() {
   const root = document.documentElement, top = parseFloat(getComputedStyle(root).getPropertyValue('--sat')) || 0;
   // iOS gives the screen's size as held upright, so sideways (an iPad) the full height is the shorter side.
-  // The fix is used only when the app fills the screen's width, so not in an iPad's Split View or floating window.
   const portrait = matchMedia('(orientation: portrait)').matches, long = Math.max(screen.width, screen.height), narrow = Math.min(screen.width, screen.height);
-  const full = portrait ? long : narrow, fills = Math.abs(innerWidth - (portrait ? narrow : long)) <= 1;
-  // Once the full height is in use it stays in use until the device is turned: if using it changed the reported
-  // viewport, re-measuring would switch it off and on again without end, which shows as a shaking screen.
-  const short = !!navigator.standalone && top > 0 && fills && (root.dataset.tall === String(portrait) || full - innerHeight > 1);
-  root.classList.toggle('tall', short);
-  if (short) root.dataset.tall = portrait; else delete root.dataset.tall;
-  root.style.setProperty('--app-h', short ? full + 'px' : '100dvh');
+  const full = portrait ? long : narrow;
+  // Only when the app has the whole screen: not in an iPad's Split View or a floating window (120 allows for a status bar).
+  const whole = Math.abs(innerWidth - (portrait ? narrow : long)) <= 1 && full - innerHeight < 120;
+  const tall = !!navigator.standalone && top > 0 && whole;
+  root.classList.toggle('tall', tall);
+  root.style.setProperty('--app-h', tall ? full + 'px' : '100dvh');
+  return `${screen.width}×${screen.height} · ${innerWidth}×${innerHeight} · ${top} · ${navigator.standalone ? tall ? 'full' : 'auto' : 'web'}`; // for the Settings version line
 }
 fitScreen();
 addEventListener('gesturestart', e => e.preventDefault()); // iOS: stops a pinch that the stylesheet rule alone lets through on older versions
-// Measured at once on every resize: at launch an iPhone reports the short viewport a moment after the page starts, and
-// keeps sending resize events (the screen shakes by a few pixels) until the full height is in use, so waiting for the
-// events to stop would wait for ever. Turning a tablet sends a burst with half-way sizes, so it is measured once more
-// when the burst is over, and the printed rule is then placed again for the new layout.
+// Worked out again whenever the window changes or the app comes back, and once more when a turn has settled;
+// the printed rule is then placed again for the new layout.
 let fitTimer;
 addEventListener('resize', () => { fitScreen(); clearTimeout(fitTimer); fitTimer = setTimeout(() => { fitScreen(); printing(); }, 200); });
+addEventListener('pageshow', fitScreen);
 // Rules: no resplitting. Settings choose the rest: late surrender (first two cards only, not after a split), n = decks in the shoe, h17 = dealer hits soft 17
 // (else stands), das = double after split allowed. 1 and 2 decks each change a few doubles and splits.
 // Every table (1 to 8 decks, each with all four rule combinations) was checked cell by cell against exact expected values computed for that shoe and
@@ -1339,7 +1339,10 @@ $('wipe').onclick = () => {
   save(); deal(); showStats();
 };
 // The version is when this copy of the app was published: the page's own date, so it needs no upkeep and shows what the phone is really running.
-$('ver').textContent = 'Version ' + new Date(document.lastModified).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const version = 'Version ' + new Date(document.lastModified).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+$('ver').textContent = version;
+// A tap on the version shows what the device reports (screen · window · top inset · sizing), for a screenshot when the layout looks wrong.
+$('ver').onclick = () => $('ver').textContent = $('ver').textContent === version ? fitScreen() : version;
 $('how').onclick = () => { $('settings').close(); $('guide').showModal(); };
 $('help').onclick = () => { $('settings').close(); $('intro').showModal(); }; // the same screen, on request
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // fails on file://, which is fine
